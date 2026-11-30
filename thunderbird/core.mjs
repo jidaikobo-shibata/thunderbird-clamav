@@ -131,7 +131,7 @@ export class NativeClient {
     const id = String(++this.sequence);
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => this.close(this.direct ? t("directUnavailable", "内蔵の検査処理を開始できません。設定で状態を確認してください。") : t("mail095", "補助プログラムの応答がありません。")), timeout);
-      const shared = this.direct && (!this.platform || this.platform === "win") && this.definitionSource === "gui" && ["health", "begin"].includes(op);
+      const shared = this.direct && (!this.platform || this.platform === "win") && this.definitionSource === "gui" && ["health", "begin", "refreshDefinitions"].includes(op);
       this.pending.set(id, { resolve, reject, timer, shared });
       const source = shared ? { definitionSource: "gui" } : {};
       try { this.port.postMessage({ ...values, ...source, language: uiLanguage(), op, id }); }

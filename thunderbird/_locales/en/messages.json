@@ -3002,6 +3002,8 @@
   "directMissingDefinitions": {
     "message": "Definitions are missing or outdated. Update them with FreshClam."
   },
+  "definitionUpdating": { "message": "Trying to update virus definitions. Messages are waiting to be scanned." },
+  "definitionWaiting": { "message": "Waiting for virus definitions. Scanning will resume automatically." },
   "definitionSourceHeading": { "message": "Virus definition folder" },
   "legacyDefinitionFolder": { "message": "Legacy GUI (uses the shared folder after migration)" },
   "definitionSourceHelp": { "message": "Both apps use the shared folder by default. The legacy GUI selection follows the shared folder after the GUI completes migration." },

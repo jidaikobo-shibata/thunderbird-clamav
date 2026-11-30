@@ -675,8 +675,8 @@ class MailDaemon:
 
 
 @contextmanager
-def windows_definitions(source):
-    """Hold a shared lock on the byte that clamav-gui locks exclusively for FreshClam."""
+def windows_definitions(source, exclusive=False):
+    """Coordinate readers and FreshClam with clamav-gui's byte-range lock."""
     import ctypes
     from ctypes import wintypes
     import msvcrt
@@ -697,12 +697,12 @@ def windows_definitions(source):
         lock.parent.mkdir(parents=True, exist_ok=True)
         with lock.open("ab"):
             pass
-    with lock.open("rb") as stream:
+    with lock.open("r+b" if exclusive else "rb") as stream:
         acquire = ctypes.WinDLL("kernel32", use_last_error=True).LockFileEx
         acquire.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD,
                             wintypes.DWORD, ctypes.POINTER(Overlapped)]
         acquire.restype = wintypes.BOOL
-        if not acquire(msvcrt.get_osfhandle(stream.fileno()), 1, 0, 1, 0, ctypes.byref(Overlapped())):
+        if not acquire(msvcrt.get_osfhandle(stream.fileno()), 3 if exclusive else 1, 0, 1, 0, ctypes.byref(Overlapped())):
             raise ctypes.WinError(ctypes.get_last_error())
         yield str(directory)
 
@@ -727,6 +727,45 @@ def gui_definitions_error():
 def definitions_error():
     return {"status": "error", "code": "definitions_unavailable", "signatures": [],
             "detail": tr("定義が不足しているか古くなっています。FreshClamで更新してください。")}
+
+
+def refresh_windows_definitions(source):
+    # Prefer the GUI's user-scoped updater, which also owns legacy migration.
+    base = Path(os.environ.get("XDG_DATA_HOME") or os.environ["LOCALAPPDATA"])
+    store = (base / "clamav-gui" / "history.sqlite3").resolve()
+    if store.is_file():
+        token = hashlib.sha256((str(store).casefold() + "/freshclam").encode()).hexdigest()
+        system32 = Path(os.environ["SystemRoot"]) / "System32"
+        scheduler = system32 / "WindowsPowerShell/v1.0/powershell.exe"
+        # Match the GUI's ownership marker as well as its deterministic task name.
+        script = """
+$ErrorActionPreference = 'Stop'
+$s = New-Object -ComObject Schedule.Service
+$s.Connect()
+$t = $s.GetFolder('\\').GetTask('ClamAV-GUI-' + $env:CLAM_MAIL_TASK_TOKEN.Substring(0,24))
+if ($t.Definition.RegistrationInfo.Description -cne ('Managed by ClamAV GUI / ' + $env:CLAM_MAIL_TASK_TOKEN)) { exit 1 }
+$null = $t.Run($null)
+"""
+        task = subprocess.run([str(scheduler), "-NoProfile", "-NonInteractive", "-Command", script],
+                              env={**os.environ, "CLAM_MAIL_TASK_TOKEN": token},
+                              capture_output=True, timeout=15, check=False)
+        if task.returncode == 0:
+            return {"status": "pending"}
+    with windows_definitions(source, exclusive=True) as database:
+        current = health(database)
+        if current.get("code") != "definitions_unavailable" or Path(database) != Path(DATABASE):
+            return current
+        updater = Path(CLAMSCAN).with_name("freshclam.exe")
+        if updater.resolve() != updater or not updater.is_file():
+            return definitions_error()
+        Path(database).mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=TEMP_ROOT) as tmp:
+            config = Path(tmp) / "freshclam.conf"
+            config.write_text("DatabaseMirror database.clamav.net\n", encoding="ascii")
+            subprocess.run([str(updater), "--config-file=" + str(config), "--datadir=" + database],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=180, check=False)
+        return health(database)
 
 
 def scan_clamscan(data, options=None, database=None):
@@ -825,6 +864,8 @@ def health(database=None):
     try:
         command = [CLAMSCAN, "--version"]
         if sys.platform == "win32":
+            if not windows_definitions_present(database):
+                return definitions_error()
             command.insert(1, "--database=" + (database or DATABASE))
         result = subprocess.run(command, capture_output=True,
                                 timeout=10, check=False)
@@ -834,8 +875,6 @@ def health(database=None):
         if not version.startswith("ClamAV "):
             raise OSError("invalid version")
         if sys.platform == "win32":
-            if not windows_definitions_present(database):
-                return definitions_error()
             fields = version.split("/")
             if len(fields) != 3 or not fields[1].isdigit():
                 return definitions_error()
@@ -880,8 +919,14 @@ class Session:
         operation = request.get("op")
         source = request.get("definitionSource", "addon")
         if source != "addon" and not (source == "gui" and sys.platform == "win32" and DIRECT_RUNTIME
-                                      and operation in ("begin", "health")):
+                                      and operation in ("begin", "health", "refreshDefinitions")):
             raise ProtocolError("Invalid definition source")
+        if operation == "refreshDefinitions" and DIRECT_RUNTIME and sys.platform == "win32" and self.buffer is None:
+            try:
+                result = refresh_windows_definitions(source)
+                return {**result, **({"definitionSource": "gui"} if source == "gui" else {})}
+            except (OSError, subprocess.TimeoutExpired):
+                return gui_definitions_error()
         if DIRECT_RUNTIME and operation not in {"health", "begin", "chunk", "end", "abort"}:
             raise ProtocolError("Unsupported direct scan operation")
         if operation == "health":
@@ -892,8 +937,8 @@ class Session:
                         if source == "gui":
                             result["definitionSource"] = "gui"
                         return result
-                except OSError:
-                    return gui_definitions_error()
+                except OSError as error:
+                    return {**gui_definitions_error(), "updateBusy": getattr(error, "winerror", None) == 33}
             return health()
         if operation in {"manageInfo", "managePlan", "manageApply"}:
             if self.buffer is not None:

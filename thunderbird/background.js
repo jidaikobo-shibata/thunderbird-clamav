@@ -68,6 +68,41 @@ let batchProgress = null, retryContext = null;
 const historyTickets = new Map();
 let folderRequest = null;
 let lastHealth = null, lastScan = null;
+let lastDefinitionUpdate = 0, nextDefinitionCheck = 0;
+const definitionProblem = value => DIRECT && value?.code === "definitions_unavailable";
+function setScanHealth(value) {
+  lastHealth = { ...value, checkedAt: new Date().toISOString() };
+  applyScannerHealth(installation, lastHealth, DIRECT);
+}
+
+async function recoverDefinitions() {
+  if (Date.now() < nextDefinitionCheck) return false;
+  const client = new NativeClient(api.runtime, settings.definitionSource);
+  try {
+    let health = await client.request("health");
+    if (definitionProblem(health) && !health.updateBusy && Date.now() - lastDefinitionUpdate >= 3600000) {
+      lastDefinitionUpdate = Date.now();
+      setScanHealth({ ...health, detailMessages: undefined, detail: t("definitionUpdating", "ウイルス定義の更新を試みています。メールは検査待ちです。") });
+      await save();
+      await updateBadge();
+      await client.request("refreshDefinitions", {}, 230000);
+      health = await client.request("health");
+    }
+    if (client.definitionSource !== settings.definitionSource) return false;
+    setScanHealth(health);
+    await save();
+    await updateBadge();
+    return scannerReady(health);
+  } catch (error) {
+    if (!definitionProblem(lastHealth)) throw error;
+    setScanHealth({ ...lastHealth, detail: error.message });
+    await save();
+    return false;
+  } finally {
+    nextDefinitionCheck = Date.now() + 30000;
+    client.close();
+  }
+}
 let resultsRequest = null, setupRequest = null;
 let installation = null, helperRemoved = false, pendingMaintenance = null, maintenanceGeneration = 0;
 const maintenanceActive = () => Boolean(pendingMaintenance);
@@ -447,7 +482,7 @@ function report(error) {
 function save() {
   // Take a snapshot now, then serialize storage writes so an older snapshot
   // cannot overwrite a later scan result.
-  const value = JSON.parse(JSON.stringify({ directMigrationBackup, settings, records, overflowPending, overflowReport, issue, lastHealth, lastScan, helperRemoved, installation, folderJob: folderScan.snapshot(), folderCheckpoint: folderScan.checkpointState() }));
+  const value = JSON.parse(JSON.stringify({ directMigrationBackup, settings, records, overflowPending, overflowReport, issue, lastHealth, lastDefinitionUpdate, lastScan, helperRemoved, installation, folderJob: folderScan.snapshot(), folderCheckpoint: folderScan.checkpointState() }));
   writes = writes.catch(() => {}).then(() => api.storage.local.set(value));
   void updateBadge().catch(() => {});
   return writes;
@@ -637,6 +672,7 @@ async function drain() {
   let client, engine, configurable = false;
   try {
     while (true) {
+      if (definitionProblem(lastHealth) && !await recoverDefinitions()) break;
       if (overflowPending && !["queued", "scanning"].includes(overflowPending.status)) {
         await notify(overflowPending);
         await finishOverflow(overflowPending);
@@ -646,6 +682,7 @@ async function drain() {
         settings.enabled && settings.accountIds.includes(item.receivedAccountId || item.locator.accountId)) ||
         records.find(item => item.status === "queued" && item.source === "manual") ||
         (overflowPending?.status === "queued" && !waitingForMove(overflowPending) && (overflowPending.source === "manual" || settings.enabled && settings.accountIds.includes(overflowPending.receivedAccountId || overflowPending.locator.accountId)) ? overflowPending : null);
+      let folderTarget;
       if (!record && folderScan.available()) {
         if (records.length >= MAX_RECORDS) {
           const index = records.findIndex(item => ["clean", "deleted"].includes(item.status));
@@ -657,6 +694,7 @@ async function drain() {
         }
         const message = folderScan.take();
         if (message) {
+          folderTarget = message;
           record = { key: crypto.randomUUID(), createdAt: new Date().toISOString(),
             messageId: message.id, session, locator: locator(message), source: "folder",
             status: "queued", detail: t("mail041", "フォルダー検査を待っています。"), signatures: [],
@@ -667,6 +705,7 @@ async function drain() {
       }
       if (!record) break;
       const fromFolder = record.source === "folder";
+      const previousDigest = record.sha256;
       const policy = scanPolicy(settings.scanSettings);
       record.scanSettings = policy;
       record.advisories = [];
@@ -738,7 +777,7 @@ async function drain() {
           const health = await client.request("health");
           if (!scannerReady(health)) {
             client.close();
-            throw new Error(health.detail || t("mail044", "補助プログラムのバージョンが対応していません。"));
+            throw Object.assign(new Error(health.detail || t("mail044", "補助プログラムのバージョンが対応していません。")), { health });
           }
           engine = health.engine;
           configurable = health.scanSettingsVersion === 1;
@@ -746,6 +785,7 @@ async function drain() {
         record.engine = engine;
         if (!configurable && !defaultScanPolicy(policy)) throw new Error(t("scanHelperUpdate", "この検査設定には補助プログラムの更新が必要です。セットアップから更新してください。"));
         const result = await client.scan(bytes, record.sha256, configurable ? policy : undefined);
+        if (definitionProblem(result)) throw Object.assign(new Error(result.detail), { health: result });
         record.status = result.status;
         record.engine = result.engine || engine;
         delete record.detailMessages;
@@ -757,6 +797,21 @@ async function drain() {
           engine: record.engine, status: result.status };
         record.nextRetry = null;
       } catch (error) {
+        if (definitionProblem(error.health)) {
+          client?.close();
+          setScanHealth(error.health);
+          record.status = "queued";
+          record.attempts--;
+          record.sha256 = previousDigest;
+          record.detail = t("definitionWaiting", "ウイルス定義の更新待ちです。更新後に自動で検査します。");
+          if (folderTarget) {
+            records.splice(records.indexOf(record), 1);
+            await folderScan.defer(folderTarget);
+          }
+          await save();
+          await updateBadge();
+          continue;
+        }
         if (incoming && currentRecord({ ...record.locator, id: record.messageId }, record) && !currentDigest) {
           discardIncoming(record);
           await save();
@@ -860,7 +915,7 @@ async function scanSelection() {
 
 let initializationError = null;
 async function initialize() {
-  const data = await api.storage.local.get(["directMigrationBackup", "settings", "records", "overflowPending", "overflowReport", "issue", "folderJob", "folderCheckpoint", "lastHealth", "lastScan", "helperRemoved", "installation"]);
+  const data = await api.storage.local.get(["directMigrationBackup", "settings", "records", "overflowPending", "overflowReport", "issue", "folderJob", "folderCheckpoint", "lastHealth", "lastDefinitionUpdate", "lastScan", "helperRemoved", "installation"]);
   directMigrationBackup = data.directMigrationBackup || null;
   if (DIRECT && !directMigrationBackup) {
     directMigrationBackup = data.settings || data.records?.length ? await api.clamDirect.backup(JSON.stringify(data)) : { notNeeded: true };
@@ -873,6 +928,7 @@ async function initialize() {
   if (overflowReport) overflowReport.recent = (overflowReport.recent || []).slice(0, 20);
   issue = typeof data.issue === "string" ? data.issue : "";
   lastHealth = data.lastHealth || null;
+  lastDefinitionUpdate = Math.min(Date.now(), Number(data.lastDefinitionUpdate) || 0);
   helperRemoved = !DIRECT && data.helperRemoved === true;
   installation = data.installation || null;
   lastScan = data.lastScan || records.filter(record => record.engine &&
@@ -891,7 +947,23 @@ async function initialize() {
     }
   }
   let retryInterrupted = false;
+  // Older builds saved definition failures as ordinary per-message errors.
+  const oldDefinitionFailures = new Set([
+    "定義が不足しているか古くなっています。FreshClamで更新してください。",
+    "Definitions are missing or outdated. Update them with FreshClam.",
+    "定義を読み込めません。更新完了後に再試行してください。",
+    "Cannot read the definitions. Retry after the update finishes."
+  ]);
   for (const record of [...records, ...(overflowPending ? [overflowPending] : []), ...(overflowReport?.recent || [])]) {
+    if (DIRECT && record.status === "error" && record.source === "automatic" && !record.review &&
+        records.includes(record) && settings.enabled && settings.accountIds.includes(record.receivedAccountId || record.locator?.accountId) &&
+        oldDefinitionFailures.has(record.detail)) {
+      record.status = "queued";
+      record.nextRetry = null;
+      record.attempts = 0;
+      delete record.detailMessages;
+      record.detail = t("definitionWaiting", "ウイルス定義の更新待ちです。更新後に自動で検査します。");
+    }
     if (record.quarantine?.status === "moving") {
       record.quarantine.status = "error";
       record.quarantine.detail = t("qInterrupted", "隔離中に終了しました。元のフォルダーと隔離先を確認してください。自動で再移動はしません。");

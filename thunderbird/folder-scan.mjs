@@ -199,6 +199,11 @@ export class FolderScan {
     this.targets[this.cursor++] = null;
     return target;
   }
+  async defer(message) {
+    this.job.scanning = 0;
+    this.targets[--this.cursor] = message;
+    if (this.job.status === "stopping") await this.finish("stopped", t("mail198", "検査待ちのメールを残して中止しました。"));
+  }
   async complete(status, checkpoint) {
     if (status === "advisory" && this.job) this.job.counts.advisory ??= 0;
     if (!this.job?.scanning || !Object.hasOwn(this.job.counts, status)) throw new Error(t("mail194", "フォルダー検査の結果状態が不正です。"));

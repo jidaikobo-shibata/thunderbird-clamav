@@ -9,7 +9,7 @@ function event() {
 
 let caseId = 0;
 async function harness({ failReads = [], failWrites = [], direct = false, backupFailure = false, saved = {}, mails = [], nativeFailure = false, oversized = false, deleteAllowed = false, deleteFailure = false, deleteFailureIds = [], scanResult = {}, scanGate = null,
-  manageInfo = null, healthResult = null, folderRefs = [{ id: "inbox", accountId: "one", path: "/Inbox", name: "受信トレイ" }] } = {}) {
+  manageInfo = null, healthResult = null, refreshDefinitions = null, folderRefs = [{ id: "inbox", accountId: "one", path: "/Inbox", name: "受信トレイ" }] } = {}) {
   let stored = structuredClone(saved);
   const storageCounts = { reads: 0, writes: 0 };
   const notifications = [], opened = [], rawReads = [], timers = [], deleted = [], nativePorts = [];
@@ -31,7 +31,8 @@ async function harness({ failReads = [], failWrites = [], direct = false, backup
             queueMicrotask(async () => {
               if (request.op === "end" && scanGate) await scanGate(rawReads.at(-1));
               if (nativeFailure) { port.onDisconnect.listeners[0](); return; }
-              const result = request.op === "manageInfo" && manageInfo ? manageInfo : request.op === "health" && healthResult ? healthResult : request.op === "health" ? { status: "ready", protocol: 1, engine: "test" } :
+              const result = request.op === "refreshDefinitions" && refreshDefinitions ? await refreshDefinitions() :
+                request.op === "manageInfo" && manageInfo ? manageInfo : request.op === "health" && healthResult ? healthResult : request.op === "health" ? { status: "ready", protocol: 1, engine: "test" } :
                 request.op === "end" ? { status: "clean", detail: "未検出", sha256: request.sha256, signatures: [],
                   ...(port.scanSettings ? { scanSettings: structuredClone(port.scanSettings) } : {}),
                   ...(typeof scanResult === "function" ? scanResult(rawReads.at(-1)) : scanResult) } :
@@ -142,6 +143,51 @@ test("automatic scanning is off by default and only enabled accounts are scanned
   assert.deepEqual(h.rawReads, [1]);
   assert.equal(h.notifications.length, 0);
   assert.equal(JSON.stringify(h.stored()).includes("Subject: example"), false);
+});
+
+test("startup definition update holds incoming and previous definition failures until ready", async () => {
+  const mails = [mail(1), mail(2), mail(3)];
+  const detail = "Definitions are missing or outdated. Update them with FreshClam.";
+  const healthResult = { status: "error", code: "definitions_unavailable", detail };
+  let completeUpdate;
+  const update = new Promise(resolve => { completeUpdate = resolve; });
+  const h = await harness({ direct: true, mails, healthResult, refreshDefinitions: () => update,
+    saved: { settings: { enabled: true, accountIds: ["one"] }, records: [
+      { key: "previous", source: "automatic", status: "error", attempts: 2, locator: locator(mails[0]), detail }
+    ] } });
+  h.events.newMail.listeners[0](mails[1].folder, { messages: mails.slice(1) });
+  const waiting = await settle(h, s => s.records.length === 3 && h.directRequests.some(r => r.op === "refreshDefinitions"));
+  assert.ok(waiting.records.every(r => r.status === "queued"));
+  assert.deepEqual(h.rawReads, []);
+  delete healthResult.code;
+  Object.assign(healthResult, { status: "ready", protocol: 1, engine: "test" });
+  completeUpdate({ status: "ready" });
+  await settle(h, s => s.records.every(r => r.status === "clean"));
+  assert.equal(h.directRequests.filter(r => r.op === "refreshDefinitions").length, 1);
+  assert.equal(h.notifications.length, 0);
+});
+
+test("an unsuccessful update keeps mail queued across retries and resumes after external recovery", async () => {
+  const item = mail(1), healthResult = { status: "error", code: "definitions_unavailable", detail: "stale" };
+  const h = await harness({ direct: true, mails: [item], healthResult,
+    saved: { settings: { enabled: true, accountIds: ["one"] } },
+    refreshDefinitions: () => ({ status: "error" }) });
+  h.events.newMail.listeners[0](item.folder, { messages: [item] });
+  await settle(h, s => s.records[0]?.status === "queued" && h.directRequests.some(r => r.op === "refreshDefinitions"));
+  const now = Date.now;
+  try {
+    Date.now = () => now() + 60000;
+    h.timers[0]();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal((await h.send("state")).records[0].attempts, 0);
+    assert.deepEqual(h.rawReads, []);
+    assert.equal(h.directRequests.filter(r => r.op === "refreshDefinitions").length, 1);
+    delete healthResult.code;
+    Object.assign(healthResult, { status: "ready", protocol: 1, engine: "test" });
+    Date.now = () => now() + 120000;
+    h.timers[0]();
+    await settle(h, s => s.records[0]?.status === "clean");
+  } finally { Date.now = now; }
 });
 
 test("host failure is recorded, retry bounded, lock-screen notification omits sender", async () => {

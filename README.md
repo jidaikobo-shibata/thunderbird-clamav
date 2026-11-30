@@ -1,14 +1,14 @@
 # ClamAV Mail Check / ClamAV メール検査
 
 Thunderbirdのメールを、コンピューターにインストールしたClamAVで検査する拡張機能です。
-このブランチは **0.20.0a48（試用版）** です。補助プログラムの別途インストールは不要です。
+このブランチは **0.20.0a49（試用版）** です。補助プログラムの別途インストールは不要です。
 公開済みの0.20.0a5はUbuntu向けです。このブランチのXPIは末尾のビルド手順で作成できます。GitHubにはまだ公開していません。
 
 [English installation guide](README.en.md)
 
 ## インストール
 
-1. Windows 版 Thunderbird 161 系には `dist/clam-mail-check-direct-0.20.0a48-tb161.xpi`、160 系には `dist/clam-mail-check-direct-0.20.0a48-tb160.xpi`、153 系には `dist/clam-mail-check-direct-0.20.0a48.xpi` を用意します。公開済みのUbuntu向け試用版は[Releases](https://github.com/jidaikobo-shibata/thunderbird-clamav/releases)にあります。「Source code」のZIPではありません。
+1. Windows 版 Thunderbird 161 系には `dist/clam-mail-check-direct-0.20.0a49-tb161.xpi`、160 系には `dist/clam-mail-check-direct-0.20.0a49-tb160.xpi`、153 系には `dist/clam-mail-check-direct-0.20.0a49.xpi` を用意します。公開済みのUbuntu向け試用版は[Releases](https://github.com/jidaikobo-shibata/thunderbird-clamav/releases)にあります。「Source code」のZIPではありません。
 2. Thunderbirdのアドオンマネージャーで、歯車メニューの「ファイルからアドオンをインストール」を選び、XPIを指定します。
 3. 表示される権限を確認してインストールします。Experiment APIを使用するため、Thunderbirdとコンピューターへの全面アクセス権限が必要です。
 4. ツールバーのアイコンから画面を開き、「設定」末尾の「ClamAVの状態」で「接続を再確認」を押します。ClamAVが未導入なら、表示される導入手順に従います。ウイルス定義の初回更新も完了させてください。
@@ -37,7 +37,7 @@ sudo apt install clamav clamav-daemon clamav-freshclam
 
 Thunderbird 153.x、160.x または 161.x、公式 Windows x64 版 ClamAV（MSI の標準配置）、python.org の 64 ビット版 CPython 3.13〜3.15 が必要です。Python はユーザー単位の標準配置を選びます。探索先は `%LOCALAPPDATA%` 配下の `Python\pythoncore-3.XX-64` と `Programs\Python\Python3XX` です（XX は 13、14、15）。再解析ポイントは拒否します。ClamAV は 64 ビットの Program Files 内の `ClamAV\clamscan.exe` を使用します。既定のアクセス権のまま使用してください。[ClamAV 公式配布](https://www.clamav.net/downloads)・[Python 公式配布](https://www.python.org/downloads/windows/)
 
-同じ Windows ユーザーで clamav-gui を併用すると、両アプリは既定で `%LOCALAPPDATA%\ClamAV\database` の定義を共有します。先にアドオンを更新し、FreshClam を直接起動する既存タスクを停止してから、GUI の定義更新を有効にしてください。旧 GUI を選択済みの環境は、GUI の初回更新と読み込み検証が成功するまで旧定義を使用します。定義更新中に未検査となったメールは、更新後に再検査してください。
+同じ Windows ユーザーで clamav-gui を併用すると、両アプリは既定で `%LOCALAPPDATA%\ClamAV\database` の定義を共有します。先にアドオンを更新し、FreshClam を直接起動する既存タスクを停止してから、GUI の定義更新を有効にしてください。旧 GUI を選択済みの環境は、GUI の初回更新と読み込み検証が成功するまで旧定義を使用します。Windows では定義が不足しているか3日を超えて古い場合、起動時に GUI の登録済み更新タスクを呼び出します。タスクを起動できない共有定義環境では FreshClam を排他実行します。更新要求は最大1時間に1回で、更新中の新着メールは待機し、定義を確認できた後に自動で検査します。
 
 GUI を使わない場合は、通常ユーザーの PowerShell で次を実行してください。検査中にロックを取得できなければ、検査後に再実行します。
 
@@ -137,7 +137,7 @@ ClamAVが検出しないメールの安全性を保証するものではあり�
 python3 -B scripts/build_direct_mail_check.py
 ```
 
-161 系用は `python scripts/build_direct_mail_check.py --thunderbird-major 161` でビルドします。160 系用には `160` を指定します。既定の 153 系用の成果物は`dist/clam-mail-check-direct-0.20.0a48.xpi`です。同じXPIにUbuntu/macOS/Windows用の処理を含みます。JavaScriptのテストにはNode.js 22以降を使います。
+161 系用は `python scripts/build_direct_mail_check.py --thunderbird-major 161` でビルドします。160 系用には `160` を指定します。既定の 153 系用の成果物は`dist/clam-mail-check-direct-0.20.0a49.xpi`です。同じXPIにUbuntu/macOS/Windows用の処理を含みます。JavaScriptのテストにはNode.js 22以降を使います。
 
 ```bash
 for test_file in tests/*.test.mjs; do

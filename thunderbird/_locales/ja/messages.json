@@ -3002,6 +3002,8 @@
   "directMissingDefinitions": {
     "message": "定義が不足しているか古くなっています。FreshClamで更新してください。"
   },
+  "definitionUpdating": { "message": "ウイルス定義の更新を試みています。メールは検査待ちです。" },
+  "definitionWaiting": { "message": "ウイルス定義の更新待ちです。更新後に自動で検査します。" },
   "definitionSourceHeading": { "message": "ウイルス定義の参照先" },
   "legacyDefinitionFolder": { "message": "旧 GUI（移行完了後は共通フォルダー）" },
   "definitionSourceHelp": { "message": "通常は共通の定義を使います。旧 GUI を選択済みの場合は、GUI の移行完了後に共通の定義を参照します。" },

@@ -457,7 +457,10 @@ function renderRecords() {
     setText(entry.parts.subject, record.locator.subject || t("mail022", "件名なし"));
     const account = latest.accounts.find(account => account.id === record.locator.accountId)?.name || record.locator.accountId || "";
     setText(entry.parts.location, [account, folderLabel(record.locator.folder, folderChoices, record.locator.accountId)].filter(Boolean).join(t("listSeparator", " ／ ")));
-    setText(entry.parts.detail, [scanHistoryDescription(record) || localizeDetail(record), advisoryDescription(record), quarantineSummary(record, folderChoices), isReviewed(record) && record.review.note ? t("reviewMemo", "判断メモ：$1", [record.review.note]) : ""].filter(Boolean).join(" "));
+    const detail = record.status === "queued" && latest.lastHealth?.code === "definitions_unavailable"
+      ? t("definitionWaiting", "ウイルス定義の更新待ちです。更新後に自動で検査します。")
+      : scanHistoryDescription(record) || localizeDetail(record);
+    setText(entry.parts.detail, [detail, advisoryDescription(record), quarantineSummary(record, folderChoices), isReviewed(record) && record.review.note ? t("reviewMemo", "判断メモ：$1", [record.review.note]) : ""].filter(Boolean).join(" "));
     setText(entry.parts.signatures, (record.signatures || []).join(" / "));
     setText(entry.parts.engine, record.engine || "");
     setText(entry.parts.scanPolicy, record.scanSettings ? policyDescription(record.scanSettings) : "");

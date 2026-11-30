@@ -151,6 +151,27 @@ exit 1
                         with self.assertRaises(OSError), host.windows_definitions(source):
                             pass
 
+    def test_recovery_updates_shared_database_under_exclusive_lock(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            database = root / "ClamAV" / "database"
+            scanner = root / "clamscan.exe"
+            updater = root / "freshclam.exe"
+            updater.touch()
+            def run(args, **kwargs):
+                self.assertEqual(args[0], str(updater))
+                self.assertIn("--datadir=" + str(database), args)
+                with self.assertRaises(OSError), host.windows_definitions("addon"):
+                    pass
+                return subprocess.CompletedProcess(args, 0)
+            with patch.dict(os.environ, LOCALAPPDATA=str(root), XDG_DATA_HOME=str(root)), \
+                    patch.object(host, "DATABASE", str(database)), patch.object(host, "TEMP_ROOT", str(root)), \
+                    patch.object(host, "CLAMSCAN", str(scanner)), \
+                    patch.object(host, "health", side_effect=[host.definitions_error(), {"status": "ready"}]), \
+                    patch.object(host.subprocess, "run", side_effect=run) as execute:
+                self.assertEqual(host.refresh_windows_definitions("addon")["status"], "ready")
+                execute.assert_called_once()
+
     def test_partial_database_is_rejected_before_scanning(self):
         with tempfile.TemporaryDirectory(prefix="定義 test ") as directory:
             with patch.object(host, "DATABASE", directory), patch.object(host, "CLAMSCAN", sys.executable), \
