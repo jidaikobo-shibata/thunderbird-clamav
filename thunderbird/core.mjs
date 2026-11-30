@@ -5,6 +5,8 @@ import { t, uiLanguage, localizeDetail } from "./i18n.mjs";
 export const MAX_BYTES = 25 * 1024 * 1024;
 export const MAX_TRANSFER_BYTES = 100 * 1024 * 1024;
 export const CHUNK_BYTES = 64 * 1024;
+export const SCAN_INPUT_TIMEOUT_MS = 60000;
+export const REVIEW_FINGERPRINT_TIMEOUT_MS = 10000;
 export const HOST = "local.clam_mail_check";
 export const DEFAULTS = Object.freeze({
   enabled: false, accountIds: [], notifications: true
@@ -15,6 +17,8 @@ export function normalizeAutomaticSettings(value = {}) {
   const ids = Array.isArray(settings.accountIds) ? [...new Set(settings.accountIds.filter(id => typeof id === "string"))] : [];
   const accountIds = settings.enabled === true ? ids : [];
   return { enabled: accountIds.length > 0, notifications: settings.notifications, accountIds,
+    ...(value.quietEncryptedZip === true ? { quietEncryptedZip: true } : {}),
+    ...(value.idleAutomatic === true ? { idleAutomatic: true } : {}),
     ...(value.definitionSource === "gui" ? { definitionSource: "gui" } : {}),
     ...(value.quarantine ? { quarantine: structuredClone(value.quarantine) } : {}),
     ...(value.scanSettings ? { scanSettings: scanPolicy(value.scanSettings) } : {}) };
@@ -25,8 +29,13 @@ export const LABELS = Object.freeze({
   advisory: t("scanAdvisory", "注意情報"), deleted: t("mail090", "完全削除済み")
 });
 export const pausedAutomatic = (record, settings) => record.source === "automatic" && record.status === "queued" &&
-  (!settings.enabled || !settings.accountIds.includes(record.receivedAccountId || record.locator.accountId));
-export const needsAttention = record => ["detected", "incomplete", "error", "advisory"].includes(record.status) && !isReviewed(record);
+  (!settings.enabled || !settings.accountIds.includes(record.locator.accountId));
+export const encryptedZipOnly = record => record.status === "incomplete" && !record.lastAttempt &&
+  !record.unscannedReason && !record.advisories?.length && record.signatures?.length > 0 &&
+  record.signatures.every(signature => signature === "Heuristics.Encrypted.Zip");
+export const needsAttention = (record, settings) => !(settings?.quietEncryptedZip && encryptedZipOnly(record)) &&
+  !(record.status === "incomplete" && record.unscannedReason === "ambiguousMessage" &&
+    record.candidateChecks?.length && record.candidateChecks.every(check => check.scanned)) && ["detected", "incomplete", "error", "advisory"].includes(record.status) && !isReviewed(record);
 
 export function accountOf(message) {
   return message.folder?.accountId || "";
@@ -52,7 +61,9 @@ export function sameEnvelope(message, saved) {
 
 export function validateSettings(value, knownIds) {
   if (!value || typeof value.enabled !== "boolean" ||
-      typeof value.notifications !== "boolean" || !Array.isArray(value.accountIds) ||
+      typeof value.notifications !== "boolean" ||
+      (value.quietEncryptedZip !== undefined && typeof value.quietEncryptedZip !== "boolean") ||
+      (value.idleAutomatic !== undefined && typeof value.idleAutomatic !== "boolean") || !Array.isArray(value.accountIds) ||
       value.accountIds.some(id => typeof id !== "string" || !knownIds.includes(id))) {
     throw new Error(t("mail091", "設定値が不正です。画面を開き直してください。"));
   }
@@ -77,14 +88,16 @@ export async function sha256(bytes) {
   return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
-export async function* messagePages(api, first) {
+export async function* messagePages(api, first, check) {
   let page = first;
   let complete = false;
   try {
     while (page) {
-      for (const message of page.messages) yield message;
+      check?.();
+      for (const message of page.messages) { check?.(); yield message; }
       if (!page.id) { complete = true; break; }
       page = await api.continueList(page.id);
+      check?.();
     }
   } finally {
     if (!complete && page?.id && api.abortList) {

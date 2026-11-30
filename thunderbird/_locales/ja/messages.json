@@ -1,7 +1,125 @@
 {
-  "waitingForMove": { "message": "振り分け先を確認しています。" },
-  "incomingMissing": { "message": "振り分け先でも対象メールが見つかりません。" },
-  "incomingAmbiguous": { "message": "対象メールの候補が複数あります。選択して再検査してください。" },
+  "definitionAgeWarning": {
+    "message": "ウイルス定義の作成から3日を超えています（$ARG1$）。現在の定義で検査を続けます。FreshClamの更新状況を確認してください。",
+    "placeholders": {"arg1": {"content": "$1"}}
+  },
+  "locateDeleteRemaining": {
+    "message": "$ARG1$通の削除確認へ",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "locateRetryRemaining": {
+    "message": "$ARG1$通を再検査",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "locateKeepMail": {
+    "message": "このメールは削除せずに残す"
+  },
+  "locateSkipRetry": {
+    "message": "このメールの再検査をスキップ"
+  },
+  "quietZip": {
+    "message": "暗号化ZIPだけが未検査の場合は、要確認件数と通知から除く"
+  },
+  "zipUnscanned": {
+    "message": "暗号化ZIPの中身は未検査です。"
+  },
+  "findRowCandidates": {
+    "message": "候補を探して検査"
+  },
+  "scanAllCandidates": {
+    "message": "候補をすべて検査"
+  },
+  "candidateChecks": {
+    "message": "現存する候補の検査"
+  },
+  "ambiguousOrigin": {
+    "message": "受付時の原本との一致は未確認です。"
+  },
+
+  "deleteReady": {
+    "message": "照合が完了しました。対象一覧を確認してください。まだ削除していません。"
+  },
+  "deletePreparing": {
+    "message": "削除対象を照合しています：$ARG1$ / $ARG2$通。まだ削除していません。",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      }
+    }
+  },
+  "deletePreparingProgress": {
+    "message": "削除対象の照合済み件数"
+  },
+  "deletePreparingHint": {
+    "message": "メールの取り違えを防ぐため、内容を確認しています。削除は、照合後の対象一覧を確認して実行するまで行いません。"
+  },
+  "resultActionsWait": {
+    "message": "検査・削除の処理が終わると、確認状態の変更と手動隔離を操作できます。"
+  },
+  "scanFieldMail": {
+    "message": "メール全体の上限"
+  },
+  "scanFieldExpanded": {
+    "message": "展開後の検査量上限"
+  },
+  "scanFieldSeconds": {
+    "message": "ClamAV内部の検査時間上限"
+  },
+  "scanRangeError": {
+    "message": "$ARG1$は$ARG2$〜$ARG3$の整数で入力してください。",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      },
+      "arg3": {
+        "content": "$3"
+      }
+    }
+  },
+  "scanChoiceError": {
+    "message": "$ARG1$の選択肢を選び直してください。",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "scanExpandedError": {
+    "message": "展開後の検査量上限は、メール全体の上限（$ARG1$MiB）以上にしてください。",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "qUnretainedFailure": {
+    "message": "履歴上限で詳細が残っていないメールの自動隔離を完了できませんでした。Thunderbirdで元のフォルダーと隔離先を確認してください。自動で再移動はしません。 $ARG1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "moveIntakeExpired": {
+    "message": "移動通知の一覧を確認できませんでした。履歴の場所は自動更新せずに残しています。必要ならThunderbirdのメール一覧から再検査してください。"
+  },
+  "qDeadline": {
+    "message": "隔離の確認が時間切れになりました。Thunderbirdで元のフォルダーと隔離先を確認してください。自動で再移動はしません。"
+  },
   "mail001": {
     "message": "連携用の更新が必要です。",
     "description": "連携用の更新が必要です。"
@@ -1633,8 +1751,8 @@
     "description": "受信後にメール全体を検査します。検査完了前の閲覧や添付操作は止めません。メール本文・添付は外部サービスに送信しません。暗号化メールは復号せず、未検査として扱います。"
   },
   "mail341": {
-    "message": "上限は1通25MiB、展開後の合計100MiB、検査時間は最大120秒です。専用clamdの初回起動には、別に最大60秒かかります。ClamAVの定義が3日超古い場合は検査失敗として扱います。URLの評判によるフィッシング判定は無効です。",
-    "description": "上限は1通25MiB、展開後の合計100MiB、検査時間は最大120秒です。専用clamdの初回起動には、別に最大60秒かかります。ClamAVの定義が3日超古い場合は検査失敗として扱います。URLの評判によるフィッシング判定は無効です。"
+    "message": "上限は1通25MiB、展開後の合計100MiB、検査時間は最大120秒です。専用clamdの初回起動には、別に最大60秒かかります。定義が3日を超えると、Windows では定義の更新まで検査を待機し、Ubuntu・macOS では警告を表示して検査を続けます。URLの評判によるフィッシング判定は無効です。",
+    "description": "上限は1通25MiB、展開後の合計100MiB、検査時間は最大120秒です。専用clamdの初回起動には、別に最大60秒かかります。定義が3日を超えると、Windows では定義の更新まで検査を待機し、Ubuntu・macOS では警告を表示して検査を続けます。URLの評判によるフィッシング判定は無効です。"
   },
   "mail342": {
     "message": "状態の意味",
@@ -1805,8 +1923,8 @@
     "description": "メール検査用clamdが終了しました。"
   },
   "mail384": {
-    "message": "clamdの使用中の定義が古いか、更新日時を確認できません。",
-    "description": "clamdの使用中の定義が古いか、更新日時を確認できません。"
+    "message": "clamdが使用中の定義の作成日時を確認できません。",
+    "description": "clamdが使用中の定義の作成日時を確認できません。"
   },
   "mail385": {
     "message": "clamdが警告を返しました。検査範囲を確認できません。",
@@ -2662,9 +2780,6 @@
   "reviewDescription": {
     "message": "未検査や注意情報の結果と理由を残し、「確認が必要」の件数から除外します。安全性を検査で確認したという意味ではありません。再検査で本文や検出理由が変わった場合、本文を照合できない場合は未確認に戻ります。"
   },
-  "reviewNote": {
-    "message": "判断メモ（任意、1000文字以内）"
-  },
   "reviewInvalid": {
     "message": "確認状態の指定が不正です。"
   },
@@ -2705,7 +2820,7 @@
     "message": "確認状態の変更"
   },
   "unreviewDescription": {
-    "message": "確認済みの印と判断メモを取り消し、再び「確認が必要」に含めます。検査結果は変えません。"
+    "message": "確認済みの印を取り消し、再び「確認が必要」に含めます。検査結果は変えません。以前の判断メモがある場合は、そのメモも取り消します。"
   },
   "reviewTargetsCount": {
     "message": "対象：$ARG1$通（画面外の選択を含む）",
@@ -2727,7 +2842,7 @@
     }
   },
   "reviewHelp": {
-    "message": "「一部または全部が未検査」や「注意情報」の結果は、選択して「確認済みにする」ことができます。判断メモは任意です。検査結果と未検査の理由は残し、要確認件数・通知から除外します。「確認済み」で絞り込めて、「未確認に戻す」で印とメモを取り消せます。再検査で本文と未検査理由が同じことを照合できた場合だけ確認済みを維持し、変更・照合不能・脅威検出・検査失敗では未確認に戻します。確認済みは安全性の保証ではありません。確認日時とメモは履歴と同じくローカルに保存します。"
+    "message": "「一部または全部が未検査」や「注意情報」の結果は、選択して「確認済みにする」ことができます。検査結果と未検査の理由は残し、要確認件数・通知から除外します。「確認済み」で絞り込めて、「未確認に戻す」で印を取り消せます。再検査で本文と未検査理由が同じことを照合できた場合だけ確認済みを維持し、変更・照合不能・脅威検出・検査失敗では未確認に戻します。確認済みは安全性の保証ではありません。確認日時は履歴と同じくローカルに保存します。以前の版で保存した判断メモは引き続き表示し、未確認に戻すと取り消します。"
   },
   "reviewRowAction": {
     "message": "確認済み"
@@ -2786,8 +2901,14 @@
   "scanPolicyMismatch": {
     "message": "指定した検査条件の適用を確認できません。補助プログラムを更新して再検査してください。"
   },
+  "scanEmptyRead": {
+    "message": "メールの内容を取得できませんでした。"
+  },
+  "scanEmptyRetry": {
+    "message": "メールの内容を取得できなかったため、対象を探し直して再試行します。"
+  },
   "scanSizeExceeded": {
-    "message": "メールが空か、検査上限の$ARG1$MiBを超えています。",
+    "message": "検査上限の$ARG1$MiBを超えています。",
     "placeholders": {
       "arg1": {
         "content": "$1"
@@ -2939,7 +3060,7 @@
     "message": "この拡張はThunderbirdとコンピューターへの全面アクセス権限を要求します。完全削除などの操作前の確認画面は維持しています。"
   },
   "directLimitsHelp": {
-    "message": "検査の上限は「設定」で指定します。暗号化や上限超過で検査しきれない部分は未検査として案内します。定義が3日超古い場合は失敗として扱います。"
+    "message": "検査の上限は「設定」で指定します。暗号化や上限超過で検査しきれない部分は未検査として案内します。定義が3日を超えると、Windows では定義の更新まで検査を待機し、Ubuntu・macOS では警告を表示して検査を続けます。"
   },
   "directScanHelp": {
     "message": "「設定」のClamAV検査設定で、フィッシング・マクロを含むOLE2文書・PUAの追加判定を選べます。検査しない／結果だけ表示／検出時に通知の3段階です。通知全体を無効にすると、追加判定の通知も出しません。注意情報はウイルスと区別し、それだけでは自動隔離しません。通常のウイルス検査や暗号化・上限超過の警告は有効のままです。メール全体5〜100MiB、展開後25〜500MiB（メール上限以上）、内部検査時間10〜120秒の範囲で変更でき、変更後に開始する検査から適用します。結果の「検出名・検査情報」には実施した検査条件を残します。検査処理は拡張と一緒に更新されます。"
@@ -2994,15 +3115,137 @@
     "message": "HomebrewでClamAVとPython 3.10以降を導入します。別の補助プログラムや常駐サービスは不要です。以下の操作はパッケージを追加し、公式ミラーから定義を取得します。"
   },
   "directMacDefinitions": {
-    "message": "設定ファイルが既にある場合、上の作成操作は上書きせず失敗します。その場合は既存の内容を確認してください。FreshClamの初回更新を完了させてから、接続を再確認します。定義は定期的に更新してください。3日より古い定義では検査が失敗します。python.org版のPythonも利用できます。macOS付属のPythonは使用しません。"
+    "message": "設定ファイルが既にある場合、上の作成操作は上書きせず失敗します。その場合は既存の内容を確認してください。FreshClamの初回更新を完了させてから、接続を再確認します。定義は定期的に更新してください。3日を超えた定義でも検査を続け、「設定」に警告を表示します。python.org版のPythonも利用できます。macOS付属のPythonは使用しません。"
   },
   "startupRecovery": {
     "message": "初期化に失敗しました。保存先の状態を確認し、「接続を再確認」で再試行してください。"
   },
+  "incomingReceiptPending": {
+    "message": "新着メールの受付を保留しています。一覧取得または保存の復旧後に再開します。未保存の受付を保持するため、復旧するまでThunderbirdを終了しないでください。 $1"
+  },
+  "draftAutoScanHelp": {
+    "message": "下書きは新着の自動検査から除外します。メールの選択やフォルダー単位の手動検査では検査できます。"
+  },
+  "qReceiptChecking": {
+    "message": "隔離済みのメールか確認するため、検査を保留しています。"
+  },
+  "scanInputTimeout": {
+    "message": "メールの特定・本文の取得または照合が60秒以内に完了しませんでした。時間をおいて再検査してください。"
+  },
+  "messageDetails": {
+    "message": "メッセージを確認"
+  },
+  "messageDismiss": {
+    "message": "非表示にする"
+  },
+  "messageRefresh": {
+    "message": "再読み込み"
+  },
+  "messageClose": {
+    "message": "閉じる"
+  },
+  "messageWarning": {
+    "message": "操作結果を確認してください"
+  },
+  "messageError": {
+    "message": "操作を完了できませんでした"
+  },
+  "messageGuidance": {
+    "message": "表示内容を確認し、必要に応じて設定や検査結果を確認してから、もう一度お試しください。"
+  },
+  "messageRefreshError": {
+    "message": "画面の情報を更新できませんでした。表示が古い可能性があります。"
+  },
+  "messageDeleteNotStarted": {
+    "message": "メールは削除していません。対象を再検査し、結果を確認してからもう一度お試しください。"
+  },
+  "messageBatchGuidance": {
+    "message": "成功した処理は実行済みです。検査結果と対象ごとのエラーを確認してください。"
+  },
+  "messagePrevious": {
+    "message": "このタブで発生した問題"
+  },
+  "messageClear": {
+    "message": "この案内を消す"
+  },
+  "messageEffects": {
+    "message": "処理が途中まで進んでいる可能性があります。再実行の前に、検査結果とメールの状態を確認してください。"
+  },
+  "receiptRecoveryTitle": {
+    "message": "未検査のメールを確認してください"
+  },
+  "receiptRecoveryHint": {
+    "message": "新着メールの受付が上限に達し、未検査のメールが残っている可能性があります。自動検査を有効にしていたアカウントの受信先・振り分け先フォルダーを「検査」タブから検査してください。この案内は、再検査を終えてから閉じてください。"
+  },
+  "receiptRecoveryScan": {
+    "message": "検査するフォルダーを選ぶ"
+  },
+  "receiptRecoveryClear": {
+    "message": "再検査を終えたので案内を閉じる"
+  },
+  "receiptRecoveryChanged": {
+    "message": "新しい未受付があります。案内を確認してください。"
+  },
+  "idleAutomaticLabel": {
+    "message": "メール作成中の入力を優先する"
+  },
+  "idleAutomaticHint": {
+    "message": "作成画面ではPCが30秒間無操作になるまで新着の検査を待ちます。メール一覧や別のアプリに移ると検査を進めます。"
+  },
+  "idleAutomaticWaiting": {
+    "message": "自動検査は無操作待ちです。PCを30秒間操作しないと開始します。待機中のメールは未検査です。"
+  },
+  "installerSavedLocation": {
+    "message": "保存先：$ARG1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "installerSaved": {
+    "message": "導入用ファイルを保存しました。保存先のフォルダーで、表示されたコマンドを実行してください。"
+  },
+  "incomingSummary": {
+    "message": "新着の検査待ち：$ARG1$通 ／ 最も古い受付：$ARG2$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      }
+    }
+  },
+  "incomingTargetMissing": {
+    "message": "受付したメールを見つけられません。移動または削除された可能性があります。"
+  },
+  "incomingTargetAmbiguous": {
+    "message": "一致するメールが複数あるため、対象を特定できません。"
+  },
+  "incomingTargetMoved": {
+    "message": "候補のメールと受付時の位置が異なり、同じメールであることを確認できません。"
+  },
+  "incomingCoverage": {
+    "message": "受信通知が届かず、受付記録もないメールは自動で特定できません。確認するには「検査」で受信先・振り分け先を選び、フォルダーに残っているメールを検査してください。"
+  },
+  "incomingRecoveryFolders": {
+    "message": "受付できなかった通知のフォルダー：$ARG1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "incomingKnownCopies": {
+    "message": "同じアカウントで同じ識別情報を持つメールを複数受け付けたため、再起動後に元のメールを区別できません。"
+  },
   "directMissingDefinitions": {
-    "message": "定義が不足しているか古くなっています。FreshClamで更新してください。"
+    "message": "定義が不足しているか、定義情報を確認できません。FreshClamの更新状況を確認してください。"
   },
   "definitionUpdating": { "message": "ウイルス定義の更新を試みています。メールは検査待ちです。" },
+  "definitionAgeWaiting": {"message": "ウイルス定義の作成から3日を超えています（$ARG1$）。更新後に検査を再開します。", "placeholders": {"arg1": {"content": "$1"}}},
+  "summaryDefinitionWaiting": {"message": "履歴$ARG1$件 ／ 確認が必要$ARG2$件 ／ 検査待ち$ARG3$件（ウイルス定義の更新待ち） ／ 絞り込み結果$ARG4$件", "placeholders": {"arg1": {"content": "$1"}, "arg2": {"content": "$2"}, "arg3": {"content": "$3"}, "arg4": {"content": "$4"}}},
   "definitionWaiting": { "message": "ウイルス定義の更新待ちです。更新後に自動で検査します。" },
   "definitionSourceHeading": { "message": "ウイルス定義の参照先" },
   "legacyDefinitionFolder": { "message": "旧 GUI（移行完了後は共通フォルダー）" },
@@ -3016,6 +3259,343 @@
     "message": "公式の64ビット版 ClamAV を Program Files に、python.org 版 Python 3.13〜3.15（64ビット）を現在のユーザーの標準の場所に導入します。併用時は clamav-gui で更新します。単独利用時は次の PowerShell コマンドで定義を更新してください。"
   },
   "directWindowsDefinitions": {
-    "message": "FreshClam による更新後、「接続を再確認」を押してください。定義は定期的に更新してください。3日より古い定義では検査できません。"
+    "message": "FreshClam による更新後、「接続を再確認」を押してください。定義が3日を超えると、更新後に自動で検査を再開します。"
+  },
+  "locateFull": {
+    "message": "候補の検査結果を保存する空きがありません。不要な履歴を消去してください。"
+  },
+  "locateHeading": {
+    "message": "操作対象のメールを確認"
+  },
+  "locateSummary": {
+    "message": "$ARG1$通のうち$ARG2$通を特定できませんでした。",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      }
+    }
+  },
+  "locateContinue": {
+    "message": "$ARG1$に進む（$ARG2$通）",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      }
+    }
+  },
+  "locateFinish": {
+    "message": "閉じる"
+  },
+  "locateFinished": {
+    "message": "対象の確認を終了しました。"
+  },
+  "locateExclude": {
+    "message": "この操作から外す"
+  },
+  "locateExcluded": {
+    "message": "今回の対象から外しました。"
+  },
+  "locateSearch": {
+    "message": "対象メールを探し直す"
+  },
+  "locateSearching": {
+    "message": "候補を探しています。"
+  },
+  "locateVerified": {
+    "message": "内容が一致しました。現在のフォルダー：$ARG1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "locateUnverified": {
+    "message": "元のメールと同じか確認できません。候補を新しい検査として受け付けます。"
+  },
+  "locateMissing": {
+    "message": "現在のメールを特定できません。"
+  },
+  "locateScan": {
+    "message": "$ARG1$ の候補を検査",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "locateQueued": {
+    "message": "候補の検査を受け付けました。結果は別の行に表示します。"
+  },
+  "findVerified": {
+    "message": "元のメールを特定"
+  },
+  "findSingle": {
+    "message": "候補が1通"
+  },
+  "findMultiple": {
+    "message": "候補が複数"
+  },
+  "findMissing": {
+    "message": "候補なし"
+  },
+  "findLinked": {
+    "message": "候補の検査履歴あり"
+  },
+  "findFailed": {
+    "message": "処理できなかった履歴"
+  },
+  "findStop": {
+    "message": "中止して閉じる"
+  },
+  "findProgress": {
+    "message": "処理中：$ARG1$ / $ARG2$件",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      }
+    }
+  },
+  "findSummary": {
+    "message": "検索対象：$ARG1$件。各グループから元の履歴をまとめて選択できます。",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "findGroup": {
+    "message": "$ARG1$（$ARG2$件）",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      }
+    }
+  },
+  "findSelect": {
+    "message": "このグループの元の履歴を選択（$ARG1$件）",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "findScan": {
+    "message": "1通に絞れた候補をまとめて別途検査（$ARG1$件）",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "findCount": {
+    "message": "要確認メールをまとめて探し直す（$ARG1$件）",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "findVerdict": {
+    "message": "別途検査した候補：$ARG1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "findPrevious": {
+    "message": "候補の検査を受け付けた履歴があります。"
+  },
+  "findSelected": {
+    "message": "一覧で$ARG1$件を選択しました。",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "findHeading": {
+    "message": "要確認メールをまとめて探し直す"
+  },
+  "findShowResults": {
+    "message": "候補の検査結果だけを表示"
+  },
+  "findResultsView": {
+    "message": "別途検査した候補の結果"
+  },
+  "findBack": {
+    "message": "「確認が必要」に戻る"
+  },
+  "autoCandidateState": {
+    "message": "候補：$ARG1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "candidateFolderDiff": {
+    "message": "フォルダー"
+  },
+  "candidateSizeDiff": {
+    "message": "サイズ"
+  },
+  "candidateIdDiff": {
+    "message": "Thunderbirdの数値ID"
+  },
+  "candidateOldDiff": {
+    "message": "旧版での位置不一致"
+  },
+  "candidateOriginDetail": {
+    "message": "受付時の原本との一致は未確認です。受付フォルダー：$ARG1$。照合時の相違：$ARG2$。",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      }
+    }
+  },
+  "candidateNoProof": {
+    "message": "検査した候補の内容を照合できません。"
+  },
+  "candidateChanged": {
+    "message": "読み取り中に候補が移動または変更されました。"
+  },
+  "candidateAmbiguous": {
+    "message": "元のメールを区別できません"
+  },
+  "scanAccountTitle": {
+    "message": "検査するアカウント"
+  },
+  "scanRunningTitle": {
+    "message": "フォルダー検査の進捗"
+  },
+  "scanPreviousTitle": {
+    "message": "前回のフォルダー検査"
+  },
+  "scanInterruptedTitle": {
+    "message": "中断したフォルダー検査"
+  },
+  "scanRecordSummary": {
+    "message": "$ARG1$ ／ $ARG2$ ／ $ARG3$通",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      },
+      "arg3": {
+        "content": "$3"
+      }
+    }
+  },
+  "scanViewResults": {
+    "message": "検査結果を見る"
+  },
+  "scanClearRecord": {
+    "message": "記録を消去"
+  },
+  "folderSelectionCompact": {
+    "message": "選択$ARG1$ ／ 表示$ARG2$フォルダー",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      }
+    }
+  },
+  "folderClearSelectionShort": {
+    "message": "選択解除"
+  },
+  "settingsSave": {
+    "message": "保存"
+  },
+  "settingsDiscard": {
+    "message": "取り消す"
+  },
+  "settingsUnsaved": {
+    "message": "未保存の変更があります。"
+  },
+  "settingsSaving": {
+    "message": "保存しています。"
+  },
+  "settingsInvalidFields": {
+    "message": "入力内容を確認してください。"
+  },
+  "settingsSaveFailed": {
+    "message": "保存できませんでした：$ARG1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "settingsSavedHealthFailed": {
+    "message": "設定は保存しました。接続確認に失敗しました：$ARG1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "bulkActionLabel": {
+    "message": "一括操作"
+  },
+  "bulkExecute": {
+    "message": "実行"
+  },
+  "summaryIdleWaiting": {
+    "message": "履歴$ARG1$件 ／ 確認が必要$ARG2$件 ／ 検査待ち$ARG3$件（メール作成中のため待機） ／ 絞り込み結果$ARG4$件",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      },
+      "arg3": {
+        "content": "$3"
+      },
+      "arg4": {
+        "content": "$4"
+      }
+    }
+  },
+  "summaryIdleUnknown": {
+    "message": "履歴$ARG1$件 ／ 確認が必要$ARG2$件 ／ 検査待ち$ARG3$件（操作状態の確認待ち） ／ 絞り込み結果$ARG4$件",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      },
+      "arg3": {
+        "content": "$3"
+      },
+      "arg4": {
+        "content": "$4"
+      }
+    }
+  },
+  "settingsConflict": {
+    "message": "別の画面で設定が変更されました。取り消して最新の設定を読み直してください。"
   }
 }

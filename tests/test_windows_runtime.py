@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -17,7 +18,7 @@ from scripts.build_direct_mail_check import build
 @unittest.skipUnless(sys.platform == "win32", "Windows scanner runtime")
 class WindowsRuntimeTests(unittest.TestCase):
     def test_packaged_guardian_on_unicode_path_rejects_oversize_and_administration(self):
-        with tempfile.TemporaryDirectory(prefix="検査 profile ") as temp, zipfile.ZipFile(build()) as archive:
+        with tempfile.TemporaryDirectory(prefix="検査 profile ") as temp, zipfile.ZipFile(build(output_dir=temp)) as archive:
             session = Path(temp) / "clam-mail-direct-0123456789abcdef"
             session.mkdir()
             for name in ("host.py", "windows.py"):
@@ -44,7 +45,7 @@ class WindowsRuntimeTests(unittest.TestCase):
     def test_real_engine_crash_does_not_report_clean_or_leave_temporary_files(self):
         # Exercise the unmodified packaged worker with an isolated LocalAppData.
         database = Path(os.environ["CLAM_MAIL_TEST_DATABASE"]).resolve(strict=True)
-        with tempfile.TemporaryDirectory(dir=database.parent, prefix="検査 mail ") as temp, zipfile.ZipFile(build()) as archive:
+        with tempfile.TemporaryDirectory(dir=database.parent, prefix="検査 mail ") as temp, zipfile.ZipFile(build(output_dir=temp)) as archive:
             directory = Path(temp)
             private_db = directory / "ClamAV/database"
             private_db.mkdir(parents=True)
@@ -118,7 +119,7 @@ exit 1
                     with patch.object(host, "scan") as scan:
                         self.assertEqual(session.handle(end)["status"], "error")
                         scan.assert_not_called()
-                health.return_value = {"status": "ready", "engine": "ClamAV test"}
+                health.return_value = {"status": "ready", "engine": "ClamAV test", "definitionTimestamp": time.time()}
                 self.assertEqual(session.handle({"op": "health", **shared})["definitionSource"], "gui")
                 health.assert_called_once_with(str(root / "database"))
                 session.handle({"op": "begin", "size": 1, **shared})
@@ -167,7 +168,10 @@ exit 1
             with patch.dict(os.environ, LOCALAPPDATA=str(root), XDG_DATA_HOME=str(root)), \
                     patch.object(host, "DATABASE", str(database)), patch.object(host, "TEMP_ROOT", str(root)), \
                     patch.object(host, "CLAMSCAN", str(scanner)), \
-                    patch.object(host, "health", side_effect=[host.definitions_error(), {"status": "ready"}]), \
+                    patch.object(host, "health", side_effect=[
+                        {"status": "ready", "definitionTimestamp": time.time() - 4 * 86400},
+                        {"status": "ready", "definitionTimestamp": time.time()},
+                    ]), \
                     patch.object(host.subprocess, "run", side_effect=run) as execute:
                 self.assertEqual(host.refresh_windows_definitions("addon")["status"], "ready")
                 execute.assert_called_once()
@@ -181,14 +185,18 @@ exit 1
                     self.assertEqual(host.scan_clamscan(b"synthetic")["code"], "definitions_unavailable")
                 run.assert_not_called()
 
-    def test_unparseable_and_old_versions_never_report_ready(self):
+    def test_unparseable_version_fails_and_old_readable_version_is_ready(self):
         with patch.object(host, "CLAMSCAN", sys.executable), patch.object(host, "CLAMAV_TRUST_ERROR", False), \
                 patch.object(host, "windows_definitions_present", return_value=True):
-            for version in (b"ClamAV 1.5.5", b"ClamAV 1.5.5/123/unknown",
-                            b"ClamAV 1.5.5/123/Mon Nov 20 00:00:00 2000"):
+            for version in (b"ClamAV 1.5.5", b"ClamAV 1.5.5/123/unknown"):
                 result = subprocess.CompletedProcess([], 0, version, b"")
                 with self.subTest(version=version), patch.object(host.subprocess, "run", return_value=result):
                     self.assertEqual(host.health()["code"], "definitions_unavailable")
+
+            version = b"ClamAV 1.5.5/123/Mon Nov 20 00:00:00 2000"
+            with patch.object(host.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, version, b"")):
+                self.assertEqual(host.health()["status"], "ready")
+                self.assertTrue(host.windows_health(host.DATABASE)["waitForDefinitions"])
 
     def test_timeout_and_failed_launch_remove_temporary_input(self):
         with tempfile.TemporaryDirectory(prefix="メール test ") as directory:

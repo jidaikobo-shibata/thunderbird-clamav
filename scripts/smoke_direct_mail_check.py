@@ -15,7 +15,7 @@ import tempfile
 import time
 import zipfile
 
-from build_direct_mail_check import SUPPORTED_MAJORS, build
+from build_direct_mail_check import build
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/direct"
@@ -54,10 +54,11 @@ def fixture_xpi(target, original, version, scenario="full", database=None, share
     manifest["experiment_apis"]["testFixture"] = {"schema": "fixture/schema.json", "parent": {"scopes": ["addon_parent"], "paths": [["testFixture"]], "script": "fixture/api.js"}}
     params = {"prepare": [], "failNextScan": [], "inject": [{"name": "message", "type": "integer"}], "update": [],
               "backup": [{"name": "path", "type": "string"}], "runtime": [], "report": [{"name": "data", "type": "string"}],
-              "finish": [{"name": "action", "type": "string"}], "idle": []}
+              "finish": [{"name": "action", "type": "string"}], "idle": [], "coverMain": [{"name":"pauseFallback","type":"boolean","optional":True}], "restoreFrames": [], "composeFrames": []}
     payload["fixture/schema.json"] = json.dumps([{"namespace": "testFixture", "functions": [{"name": name, "type": "function", "async": True, "parameters": values} for name, values in params.items()]}]).encode()
     payload["fixture/mail.json"] = json.dumps(mails()).encode()
-    payload["fixture/options.json"] = json.dumps({"scenario": scenario, "shared": bool(shared_root)}).encode()
+    payload["fixture/options.json"] = json.dumps({"scenario": scenario, "shared": bool(shared_root),
+        "composeAware": b"automaticIdle.waitingState" in payload["background.js"]}).encode()
     if shared_root:
         payload["direct/host.py"] += f"\nos.environ['LOCALAPPDATA'] = {str(shared_root.resolve())!r}\n".encode()
     if database:
@@ -87,10 +88,332 @@ def crash_fixture():
         os._exit(91)
 threading.Thread(target=crash_fixture, daemon=True).start()
 """
+    if scenario in ("full", "quit", "uninstall", "intake"):
+        # These queue/lifecycle scenarios model active composition across restarts.
+        # The latency scenario below observes the real window types.
+        payload["background.js"] = payload["background.js"].replace(
+            b"}, api.windows);", b"}, { onFocusChanged:{addListener(){}}, "
+            b"getLastFocused:async()=>({focused:true,type:'messageCompose'}) });", 1)
+    if scenario == "latency":
+        # The headless Weston backend has no keyboard seat. Drive just the
+        # focus transition; use Thunderbird itself for IDs, types and mail.
+        payload["background.js"] = payload["background.js"].replace(
+            b"}, api.windows);", b"""}, {
+              WINDOW_ID_NONE:api.windows.WINDOW_ID_NONE,
+              getLastFocused:()=>api.windows.getLastFocused(),
+              get:async id=>({...await api.windows.get(id),focused:true}),
+              onFocusChanged:{addListener(listener) {
+                api.storage.onChanged.addListener((changes, area)=>{
+                  if (area==='local' && changes.fixtureFocus) listener(changes.fixtureFocus.newValue);
+                });
+              }}
+            });""", 1)
     if scenario == "missing":
         payload["direct/host.py"] += b'\nCLAMSCAN = "/nonexistent-clam-mail-test/clamscan"\nCLAMD = "/nonexistent-clam-mail-test/clamd"\nCLAMAV_TRUST_ERROR = False\n'
     for name in ["api.js", "seed.js", "driver.js"]:
         payload["fixture/" + name] = (FIXTURE / name).read_bytes()
+    if scenario in ("full", "quit", "uninstall"):
+        # A one-off admission fault exercises the real receipt retry timer.
+        payload["background.js"] = payload["background.js"].replace(b"const api = messenger;", b"""
+        const api = messenger;
+        const testStorageSet = api.storage.local.set.bind(api.storage.local);
+        const realIdleQuery = api.idle.queryState.bind(api.idle);
+        api.idle.queryState = async seconds =>
+          (await api.storage.local.get('fixtureActiveInput')).fixtureActiveInput ? 'active' : realIdleQuery(seconds);
+        const testRaw = api.messages.getRaw.bind(api.messages);
+        const testNotification = api.notifications.create.bind(api.notifications);
+        api.notifications.create = async (id, options) => {
+          const record = [...records,...(overflowReport?.recent || []),...(overflowPending ? [overflowPending] : [])].find(record=>record.key===id);
+          if(record?.locator.subject === 'Synthetic held notification') {
+            await testStorageSet({fixtureNotificationStarted:true,fixtureNotificationPayload:options});
+            for(let attempt=0;attempt<4800;attempt++) {
+              if((await api.storage.local.get('fixtureNotificationRelease')).fixtureNotificationRelease) break;
+              await new Promise(resolve=>setTimeout(resolve,25));
+            }
+            await testStorageSet({fixtureNotificationReturned:true});
+            return id;
+          }
+          return testNotification(id,options);
+        };
+        const testContinue = api.messages.continueList.bind(api.messages);
+        let testPagedReceipt = null, testPagedMove = null, testOverflowSaved = null, testOverflowReads = 0, testFocusRecord = null;
+        api.messages.continueList = async id => {
+          if (id === 'fixture-receipt-page' || id === 'fixture-move-page') {
+            const receipt = id === 'fixture-receipt-page';
+            await testStorageSet({[receipt ? 'fixtureReceiptPageStarted' : 'fixtureMovePageStarted']:true});
+            for (let attempt=0;attempt<4800;attempt++) {
+              if ((await api.storage.local.get(receipt ? 'fixtureReceiptPageRelease' : 'fixtureMovePageRelease'))[receipt ? 'fixtureReceiptPageRelease' : 'fixtureMovePageRelease']) break;
+              await new Promise(resolve => setTimeout(resolve,25));
+            }
+            const messages = receipt ? [await api.messages.get(testPagedReceipt)] : testPagedMove.messages;
+            await testStorageSet({[receipt ? 'fixtureReceiptPageReturned' : 'fixtureMovePageReturned']:true});
+            return {messages};
+          }
+          return testContinue(id);
+        };
+        let failedEarlyInput = false, failedLateInput = false, holdEarlyMove = false, failedSlowInput = false, reviewCarryReads = 0;
+        const testAddNew = api.messages.onNewMailReceived.addListener.bind(api.messages.onNewMailReceived);
+        let testNewListener;
+        api.messages.onNewMailReceived.addListener = (listener, ...args) => {
+          testNewListener = listener; return testAddNew(listener,...args);
+        };
+        const testAddMoved = api.messages.onMoved.addListener.bind(api.messages.onMoved);
+        api.messages.onMoved.addListener = listener => testAddMoved((before,after) => {
+          void (async () => {
+            const hold = await api.storage.local.get('fixtureMovePageSourceId');
+            if (!testPagedMove && before.messages.some(message => message.id === hold.fixtureMovePageSourceId)) {
+              testPagedMove = before;
+              await listener({messages:[],id:'fixture-move-page'},after);
+              return;
+            }
+            if (holdEarlyMove) {
+              holdEarlyMove = false;
+              const target = after.messages.find(message => message.subject === 'Synthetic early raw move');
+              if (!target) throw new Error('Missing synthetic moved header');
+              // Replay the real destination header before forwarding its move.
+              // Local folders do not always emit a second new-mail event.
+              await testNewListener(target.folder,{messages:[target]});
+              await testStorageSet({fixturePendingMoveStaged:before.messages[0].id !== target.id &&
+                Boolean(incomingQueue.find(session, target.id))});
+              await listener(before,after);
+              await testStorageSet({fixtureMoveForwarded:true});
+              return;
+            }
+            await listener(before,after);
+          })().catch(console.error);
+        });
+        api.storage.onChanged.addListener((changes, area) => {
+          const focusKey = changes.fixtureFocusRecordKey?.newValue;
+          if(area === 'local' && focusKey) {
+            const record=records.find(record=>record.key===focusKey);
+            if(record){testFocusRecord={record,updatedAt:record.updatedAt};record.updatedAt=new Date(Date.now()+60000).toISOString();void save().catch(console.error);}
+          }
+          if(area === 'local' && changes.fixtureFocusRestore?.newValue && testFocusRecord) {
+            testFocusRecord.record.updatedAt=testFocusRecord.updatedAt;testFocusRecord=null;
+            void save().then(()=>testStorageSet({fixtureFocusRestored:true})).catch(console.error);
+          }
+          const overflowContext = changes.fixtureOverflowContext?.newValue;
+          if (area === 'local' && overflowContext) {
+            testOverflowSaved = {records,overflowPending,overflowReport};
+            records = Array.from({length:1000},(_,index)=>({key:'fixture-protected-'+index,status:'detected',
+              locator:{accountId:overflowContext.accountId,folder:overflowContext.folder,headerMessageId:'fixture-protected-'+index+'@example.invalid'}}));
+            overflowPending = null; overflowReport = null;
+            void save().then(()=>testStorageSet({fixtureOverflowReady:true})).catch(console.error);
+          }
+          if (area === 'local' && changes.fixtureOverflowRestore?.newValue && testOverflowSaved) {
+            void (async()=>{
+              for(let attempt=0;attempt<2400&&automaticQuarantineTasks.size;attempt++) await new Promise(resolve=>setTimeout(resolve,25));
+              if(automaticQuarantineTasks.size) throw new Error('Pending synthetic quarantine work');
+              ({records,overflowPending,overflowReport}=testOverflowSaved);
+              testOverflowSaved=null;
+              await save(); await testStorageSet({fixtureOverflowRestored:true});
+            })().catch(console.error);
+          }
+          const paged = changes.fixtureReceiptPageId?.newValue;
+          if (area === 'local' && Number.isInteger(paged)) {
+            testPagedReceipt = paged;
+            void api.messages.get(paged).then(message => testNewListener(message.folder,{messages:[],id:'fixture-receipt-page'})).catch(console.error);
+          }
+          const stale = changes.fixtureCandidateReceipt?.newValue;
+          if (area === 'local' && stale) {
+            void api.messages.get(stale.id).then(header => testNewListener(stale.folder,
+              {messages:[{...header,id:2147483000,folder:stale.folder}]})).catch(console.error);
+          }
+          const replay = changes.fixtureQuarantineReplayId?.newValue ?? changes.fixtureReviewReplayId?.newValue;
+          if (area === 'local' && Number.isInteger(replay)) {
+            // Replay a resync notification using the real current header. The
+            // local-folder notifier does not resend an already-known message.
+            void api.messages.get(replay).then(message => testNewListener(message.folder,{messages:[message]})).catch(console.error);
+          }
+          const id = changes.fixtureQuarantineInvalidateId?.newValue;
+          if (area !== 'local' || !Number.isInteger(id)) return;
+          const record = records.find(record => record.messageId === id && record.quarantine?.status === 'moved');
+          if (!record) return;
+          // Model a stored quarantine identity before resynchronization. Keep
+          // the real message and folder intact; production code never does this.
+          record.messageId = null; record.session = null;
+          void save().then(() => testStorageSet({fixtureQuarantineInvalidated:true})).catch(console.error);
+        });
+        api.messages.getRaw = async (id, options) => {
+          const header = await api.messages.get(id);
+          let deletionHeld = false;
+          const deletionGate = await api.storage.local.get(['fixtureDeleteHoldId','fixtureDeleteStarted']);
+          if(deletionGate.fixtureDeleteHoldId === id && !deletionGate.fixtureDeleteStarted) {
+            deletionHeld = true;
+            await testStorageSet({fixtureDeleteStarted:true});
+            for(let attempt=0;attempt<4800;attempt++) {
+              if((await api.storage.local.get('fixtureDeleteRelease')).fixtureDeleteRelease) break;
+              await new Promise(resolve=>setTimeout(resolve,25));
+            }
+          }
+          let reviewCarryHeld = false;
+          let automaticHeld = false, receiptHeld = false;
+          const quarantineGate = await api.storage.local.get('fixtureQuarantinePendingId');
+          const alreadyHeld = await api.storage.local.get('fixtureQuarantineHeldId');
+          if (quarantineGate.fixtureQuarantinePendingId === id && alreadyHeld.fixtureQuarantineHeldId !== id) {
+            receiptHeld = true;
+            await testStorageSet({fixtureQuarantineHeldId:id});
+            await testStorageSet({fixtureQuarantineProofStarted:true});
+            for (let attempt=0;attempt<4800;attempt++) {
+              if ((await api.storage.local.get('fixtureQuarantineProofRelease')).fixtureQuarantineProofRelease) break;
+              await new Promise(resolve => setTimeout(resolve,25));
+            }
+          }
+          if (header.subject === 'Synthetic overflow threat 0' && ++testOverflowReads === 2) {
+            await testStorageSet({fixtureOverflowQuarantineStarted:true});
+            for(let attempt=0;attempt<4800;attempt++) {
+              if((await api.storage.local.get('fixtureOverflowQuarantineRelease')).fixtureOverflowQuarantineRelease) break;
+              await new Promise(resolve=>setTimeout(resolve,25));
+            }
+          }
+          if (header.subject === 'Synthetic slow quarantine') {
+            const state = await api.storage.local.get('fixtureAutoRawCount');
+            const count = (state.fixtureAutoRawCount || 0) + 1;
+            await testStorageSet({fixtureAutoRawCount:count});
+            if (count === 2) {
+              automaticHeld = true;
+              await testStorageSet({fixtureAutoStarted:true});
+              for (let attempt=0;attempt<4800;attempt++) {
+                if ((await api.storage.local.get('fixtureAutoRelease')).fixtureAutoRelease) break;
+                await new Promise(resolve => setTimeout(resolve,25));
+              }
+            }
+          }
+          if (header.subject === 'Synthetic reviewed oversized') {
+            const hold = await api.storage.local.get('fixtureHoldReviewCarry');
+            if (hold.fixtureHoldReviewCarry && ++reviewCarryReads === 2) {
+              reviewCarryHeld = true;
+              await testStorageSet({fixtureReviewCarryStarted:true});
+              for (let attempt=0;attempt<4800;attempt++) {
+                if ((await api.storage.local.get('fixtureReleaseReviewCarry')).fixtureReleaseReviewCarry) break;
+                await new Promise(resolve => setTimeout(resolve,25));
+              }
+            }
+          }
+          if (!failedSlowInput && header.subject === 'Synthetic slow input') {
+            failedSlowInput = true;
+            await testStorageSet({fixtureSlowInputStarted:true});
+            for (let attempt=0;attempt<4800;attempt++) {
+              if ((await api.storage.local.get('fixtureReleaseSlowInput')).fixtureReleaseSlowInput) break;
+              await new Promise(resolve => setTimeout(resolve,25));
+            }
+          }
+          if (!failedEarlyInput && header.subject === 'Synthetic early raw move') {
+            failedEarlyInput = true; holdEarlyMove = true;
+            await testStorageSet({fixtureRawGateStarted:true});
+            for (let attempt = 0; attempt < 400; attempt++) {
+              if ((await api.storage.local.get('fixtureReleaseRawGate')).fixtureReleaseRawGate) throw new Error('synthetic old-body move failure');
+              await new Promise(resolve => setTimeout(resolve,25));
+            }
+            throw new Error('synthetic raw gate timed out');
+          }
+          if (!failedLateInput && header.subject === 'Synthetic late raw move') {
+            failedLateInput = true; throw new Error('synthetic late-body move failure');
+          }
+          const file = await testRaw(id,options);
+          if ((await api.storage.local.get('fixtureDeleteMismatchId')).fixtureDeleteMismatchId === id) return new File([file, '\\r\\nSynthetic changed contents'], 'changed.eml', {type:'message/rfc822'});
+          if (deletionHeld) await testStorageSet({fixtureDeleteReturned:true});
+          if (receiptHeld) await testStorageSet({fixtureQuarantineProofReturned:true});
+          if (automaticHeld) await testStorageSet({fixtureAutoReturned:true});
+          if (reviewCarryHeld) await testStorageSet({fixtureReviewCarryReturned:true});
+          return file;
+        };
+        let failedReceipt = false;
+        api.storage.local.set = async value => {
+          if (!failedReceipt && Object.entries(value).some(([key, entry]) =>
+              key.startsWith('incomingReceipt:') && entry?.locator?.subject === 'Synthetic receipt recovery')) {
+            failedReceipt = true; throw new Error('synthetic incoming receipt failure');
+          }
+          return testStorageSet(value);
+        };
+        """)
+    if scenario == "invalid-storage":
+        payload["fixture/seed.js"] = payload["fixture/seed.js"].replace(
+            b"await messenger.testFixture.update();", b"""
+            const valid = await messenger.storage.local.get(null);
+            await messenger.storage.local.set({fixtureValidStorage:valid, records:{format:99, keys:['preserved-review']}});
+            await messenger.testFixture.update();
+            """)
+    if scenario in ("full", "quit", "uninstall"):
+        # Exercise the real timer at a short deadline only for this synthetic mail.
+        payload["background.js"] = payload["background.js"].replace(
+            b"}, SCAN_INPUT_TIMEOUT_MS);",
+            b"}, record.locator.subject === 'Synthetic slow input' ? 2000 : SCAN_INPUT_TIMEOUT_MS);")
+        payload["background.js"] = payload["background.js"].replace(
+            b"}, REVIEW_FINGERPRINT_TIMEOUT_MS);",
+            b"}, record.locator.subject === 'Synthetic reviewed oversized' ? 2000 : REVIEW_FINGERPRINT_TIMEOUT_MS);")
+    if scenario in ("full", "quit", "uninstall"):
+        payload["background.js"] = payload["background.js"].replace(
+            b"}, QUARANTINE_TIMEOUT_MS);",
+            b"}, copy.locator.subject === 'Synthetic slow quarantine' ? 2000 : QUARANTINE_TIMEOUT_MS);")
+        payload["background.js"] = payload["background.js"].replace(
+            b"}, QUARANTINE_RECEIPT_TIMEOUT_MS);",
+            b"}, (await api.storage.local.get('fixtureReceiptDeadline')).fixtureReceiptDeadline ? 2000 : QUARANTINE_RECEIPT_TIMEOUT_MS);")
+    if scenario in ("intake", "latency"):
+        # The compositor has no input device. Supply active state only to the
+        # background scheduling policy, and count its actual body requests.
+        payload["background.js"] = payload["background.js"].replace(b"const api = messenger;", b"""
+        const api = messenger;
+        api.idle.queryState = async () => 'active';
+        api.idle.onStateChanged.addListener = () => {};
+        const listen = api.messages.onNewMailReceived.addListener.bind(api.messages.onNewMailReceived);
+        api.messages.onNewMailReceived.addListener = (listener, ...args) => {
+          listen(listener,...args);
+          api.storage.onChanged.addListener(async (changes, area) => {
+            const ids = changes.fixtureReplayMissing?.newValue;
+            if (area !== 'local' || !Array.isArray(ids)) return;
+            for (const id of ids) {
+              const header = await api.messages.get(id);
+              await listener(header.folder,{messages:[header]});
+            }
+          });
+        };
+        const intakeRaw = api.messages.getRaw.bind(api.messages);
+        api.messages.getRaw = async (...args) => {
+          if (settings.idleAutomatic && (typeof automaticIdle === "undefined" || !automaticIdle.canStart(settings))) throw new Error('Automatic body read while active');
+          return intakeRaw(...args);
+        };
+        """)
+        payload["fixture/seed.js"] = payload["fixture/seed.js"].replace(b"await messenger.testFixture.update();", b"""
+        const {settings} = await messenger.storage.local.get('settings');
+        await messenger.storage.local.set({
+          settings:{...settings,idleAutomatic:true},
+          records:Array.from({length:1000},(_,i)=>({...record,key:'protected-'+i}))
+        });
+        await messenger.testFixture.update();
+        """)
+    if scenario == "intake" and version == "0.20.0a2":
+        payload["background.js"] = payload["background.js"].replace(b"const incomingQueue =", b"""
+        const fixtureSet = api.storage.local.set.bind(api.storage.local);
+        const fixtureRemove = api.storage.local.remove.bind(api.storage.local);
+        const beforeCrashRaw = api.messages.getRaw.bind(api.messages);
+        const crashSubject = 'Synthetic queued 4';
+        async function stopAt(stage) {
+          const {fixtureCrashStages = []} = await api.storage.local.get('fixtureCrashStages');
+          if (fixtureCrashStages.includes(stage)) return;
+          await fixtureSet({fixtureCrashStages:[...fixtureCrashStages,stage]});
+          const runtime = await api.testFixture.runtime();
+          await api.testFixture.report(JSON.stringify({running:true,restart:stage,parent:runtime.parent}));
+          await new Promise(() => {});
+        }
+        api.messages.getRaw = async (id, options) => {
+          if ((await api.messages.get(id)).subject === crashSubject) {
+            const {fixtureBodyReads = 0} = await api.storage.local.get('fixtureBodyReads');
+            await fixtureSet({fixtureBodyReads:fixtureBodyReads+1});
+          }
+          return beforeCrashRaw(id,options);
+        };
+        api.storage.local.set = async patch => {
+          if (patch.overflowPending?.locator?.subject === crashSubject && patch.overflowPending.status === 'clean')
+            await stopAt('before-result-save');
+          return fixtureSet(patch);
+        };
+        api.storage.local.remove = async key => {
+          if (overflowPending?.locator?.subject === crashSubject && overflowPending.status === 'clean' &&
+              key === 'incomingReceipt:' + overflowPending.key) await stopAt('after-result-save');
+          return fixtureRemove(key);
+        };
+        const incomingQueue =""")
     if scenario in ("missing", "no-python", "recovery"):
         # Faults exist only in instrumented, disposable-profile XPIs.
         payload["fixture/seed.js"] = payload["fixture/seed.js"].replace(
@@ -245,31 +568,36 @@ class DisposableProfile(tempfile.TemporaryDirectory):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--windows-thunderbird", type=Path, help="Thunderbird executable for the integration test")
+    parser.add_argument("--windows-thunderbird", type=Path, help="Thunderbird 153, 160 or 161 executable")
     parser.add_argument("--windows-database", type=Path, help="FreshClam database for the disposable fixture only")
-    parser.add_argument("--scenario", choices=["full", "missing", "no-python", "quit", "uninstall", "disable", "guardian", "worker", "recovery"], default="full")
+    parser.add_argument("--scenario", choices=["full", "missing", "no-python", "quit", "uninstall", "intake", "latency", "invalid-storage", "disable", "guardian", "worker", "recovery"], default="full")
     parser.add_argument("--shared-definitions", action="store_true", help="Exercise the Windows GUI definition selector with a disposable copy")
+    parser.add_argument("--comparison-xpi", type=Path, help="Use a previous build for the latency scenario")
     options = parser.parse_args()
     if options.shared_definitions and (sys.platform != "win32" or options.scenario != "full"):
         parser.error("--shared-definitions requires the Windows full scenario")
+    if options.comparison_xpi and options.scenario != "latency":
+        parser.error("--comparison-xpi requires --scenario latency")
     major = 153
     if sys.platform == "win32":
         if not options.windows_thunderbird or not options.windows_database:
             parser.error("Windows requires explicit disposable executable and database paths")
         ini = options.windows_thunderbird.with_name("application.ini").read_text(encoding="utf-8")
-        major = next((v for v in SUPPORTED_MAJORS if any(line.startswith(f"Version={v}.") for line in ini.splitlines())), None)
+        major = next((v for v in (153, 160, 161) if any(line.startswith(f"Version={v}.") for line in ini.splitlines())), None)
         if major is None:
-            parser.error(f"Supported Thunderbird majors: {SUPPORTED_MAJORS}")
+            parser.error("Thunderbird 153.x, 160.x or 161.x required")
     if options.scenario in ("guardian", "worker", "no-python") and sys.platform != "win32":
         parser.error("This lifecycle fixture requires the Windows guardian")
-    xpi = build(major)
-    output = ROOT / ("dist/direct-mail-integration" + (f"-tb{major}" if major != 153 else "") + ("-" + options.scenario if options.scenario != "full" else ""))
+    output = ROOT / (".codex-private/test-output/direct-mail-integration" + (f"-tb{major}" if major != 153 else "") + ("-" + options.scenario if options.scenario != "full" else ""))
     if options.shared_definitions:
         output = output.with_name(output.name + "-shared")
+    if options.comparison_xpi:
+        output = output.with_name(output.name + "-baseline")
     output.mkdir(parents=True, exist_ok=True)
     (output / "result.json").write_text('{"status":"running"}\n')
     with DisposableProfile(prefix="clam-direct-mail-") as temporary:
         directory = Path(temporary)
+        xpi = options.comparison_xpi or build(output_dir=directory)
         runtime = directory / "runtime"; runtime.mkdir(mode=0o700)
         profile = directory / "profile"; (profile / "extensions").mkdir(parents=True)
         shared_root = directory / "shared" if options.shared_definitions else None
@@ -316,12 +644,33 @@ def main():
                     command = ["/usr/bin/dbus-run-session", "--config-file=" + str(bus), "--", "/usr/bin/thunderbird-esr"]
                 else:
                     raise RuntimeError("Unsupported integration platform")
-                browser = subprocess.Popen(command + ["--no-remote", "--new-instance", "--offline", "--profile", str(profile)], env=env, stdout=log, stderr=log, start_new_session=True)
-                processes.append(browser)
+                def launch():
+                    process = subprocess.Popen(command + ["--no-remote", "--new-instance", "--offline", "--profile", str(profile)], env=env, stdout=log, stderr=log, start_new_session=True)
+                    processes.append(process)
+                    return process
+                browser = launch()
+                restarts = []
                 deadline = time.monotonic() + 1200
                 while time.monotonic() < deadline:
+                    if options.scenario == "intake":
+                        for marker in profile.glob("direct-progress-*.json"):
+                            progress = json.loads(marker.read_text())
+                            stage = progress.get("restart")
+                            if not stage or stage in restarts:
+                                continue
+                            parent = progress["parent"]
+                            if parent != browser.pid and parent not in descendants(browser.pid):
+                                raise RuntimeError("Fixture reported a process outside the disposable browser")
+                            if stage == "before-scan":
+                                # Let Thunderbird flush its local mailbox deletion.
+                                (profile / "direct-action-ready").touch()
+                            else:
+                                os.kill(parent, signal.SIGKILL)
+                            browser.wait(timeout=30)
+                            restarts.append(stage)
+                            browser = launch()
                     results = []
-                    versions = ["0.20.0a1"] if options.scenario in ("missing", "no-python", "recovery") else ["0.20.0a1", "0.20.0a2"]
+                    versions = ["0.20.0a1"] if options.scenario in ("latency", "missing", "no-python", "recovery", "invalid-storage") else ["0.20.0a1", "0.20.0a2"]
                     for version in versions:
                         path = profile / f"direct-result-{version}.json"
                         if path.exists():
@@ -332,6 +681,8 @@ def main():
                         if len(results) == 2:
                             old_sessions = results[0]["runtime"]["sessions"]
                             assert all(not Path(session["directory"]).exists() and not alive(session["pid"]) for session in old_sessions), "Update left a scanner"
+                        if options.scenario == "intake":
+                            assert restarts == ["before-scan","before-result-save","after-result-save"], restarts
                         active = results[-1]["runtime"]
                         for result in results:
                             closed = [*result.get("completedSessions", []), *result.get("rescanCleanup", []), *result.get("cancelledSessions", [])]
@@ -340,7 +691,7 @@ def main():
                         if options.scenario == "no-python":
                             assert not children and not active["sessions"]
                         else:
-                            assert len(children) >= (2 if sys.platform == "win32" or options.scenario in ("missing", "no-python", "recovery") else 3), "Expected supervised scanner descendants"
+                            assert len(children) >= (2 if sys.platform == "win32" or options.scenario in ("missing", "no-python", "latency", "invalid-storage", "recovery") else 3), "Expected supervised scanner descendants"
                         if options.scenario in ("guardian", "worker"):
                             session, = active["sessions"]
                             root = Path(session["directory"])
@@ -357,7 +708,7 @@ def main():
                                 os.kill(session["pid"], signal.SIGTERM)
                             else:
                                 (root / "exit-worker").touch()
-                        elif options.scenario in ("full", "missing", "no-python", "recovery"):
+                        elif options.scenario in ("full", "latency", "intake", "invalid-storage", "missing", "no-python", "recovery"):
                             if sys.platform == "win32":
                                 assert active["parent"] == browser.pid
                                 browser.kill()
@@ -373,7 +724,8 @@ def main():
                             directories = [s["directory"] for s in active["sessions"] if Path(s["directory"]).exists()]
                             raise RuntimeError(f"Scanner cleanup incomplete: live={remaining}, directories={directories}")
                         report = {"ok": True, "scenario": options.scenario, "results": results,
-                                  "updateCleanup": len(results) == 2, "lifecycleCleanup": True}
+                                  "updateCleanup": len(results) == 2, "lifecycleCleanup": True,
+                                  **({"processRestarts": restarts} if restarts else {})}
                         (output / "result.json").write_text(json.dumps(report, indent=2) + "\n")
                         print(json.dumps(report, indent=2))
                         return

@@ -1,7 +1,7 @@
 import { scanHistoryDescription, scanFailed } from "./scan-history.mjs";
 import { advisoryDescription } from "./scan-policy.mjs";
 import { isReviewed } from "./review.mjs";
-import { folderLabel } from "./folder-labels.mjs";
+import { createFolderIndex, folderLabel } from "./folder-labels.mjs";
 import { localizeDetail } from "./i18n.mjs";
 import { needsAttention } from "./core.mjs";
 
@@ -10,17 +10,18 @@ export const canDelete = canRetry;
 export const canForget = record => canRetry(record) || record.status === "deleted";
 export const selectable = canForget;
 
-export function filterRecords(records, { status = "all", account = "all", search = "", folderJobId = null, folders = [] } = {}) {
+export function filterRecords(records, { settings, status = "all", account = "all", search = "", folderJobId = null, folders = [] } = {}) {
   const query = search.trim().toLocaleLowerCase();
+  const folderNames = query && !(folders instanceof Map) ? createFolderIndex(folders) : folders;
   return records.filter(record => {
     if (folderJobId && record.folderJobId !== folderJobId) return false;
     if (status === "reviewed" && !isReviewed(record)) return false;
-    if (status === "attention" && !needsAttention(record)) return false;
+    if (status === "attention" && !needsAttention(record, settings)) return false;
     if (status === "automatic-excluded" && !(record.status === "incomplete" && record.unscannedReason === "automaticExcluded")) return false;
     if (status === "pending" && !["queued", "scanning"].includes(record.status)) return false;
     if (!["all", "attention", "pending", "automatic-excluded", "reviewed"].includes(status) && record.status !== status && !(status === "error" && scanFailed(record))) return false;
     if (account !== "all" && record.locator.accountId !== account) return false;
-    if (query && ![record.locator.author, record.locator.subject, record.locator.folder?.path, folderLabel(record.locator.folder, folders, record.locator.accountId),
+    if (query && ![record.locator.author, record.locator.subject, record.locator.folder?.path, folderLabel(record.locator.folder, folderNames, record.locator.accountId),
       localizeDetail(record), scanHistoryDescription(record), advisoryDescription(record), record.review?.note || "", ...(record.signatures || [])].join("\n").toLocaleLowerCase().includes(query)) return false;
     return true;
   }).sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));

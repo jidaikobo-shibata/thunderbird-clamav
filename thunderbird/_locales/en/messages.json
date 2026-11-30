@@ -1,7 +1,125 @@
 {
-  "waitingForMove": { "message": "Waiting for the message's destination folder." },
-  "incomingMissing": { "message": "The incoming message could not be found after checking for a move." },
-  "incomingAmbiguous": { "message": "Multiple messages match. Select the message and scan it again." },
+  "definitionAgeWarning": {
+    "message": "The virus definitions were built more than three days ago ($ARG1$). Scanning continues with these definitions. Check the FreshClam update status.",
+    "placeholders": {"arg1": {"content": "$1"}}
+  },
+  "locateDeleteRemaining": {
+    "message": "Review deletion of $ARG1$ message(s)",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "locateRetryRemaining": {
+    "message": "Rescan $ARG1$ message(s)",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "locateKeepMail": {
+    "message": "Keep this message"
+  },
+  "locateSkipRetry": {
+    "message": "Skip rescanning this message"
+  },
+  "quietZip": {
+    "message": "Exclude messages from attention counts and notifications when only encrypted ZIP contents were unscanned"
+  },
+  "zipUnscanned": {
+    "message": "Encrypted ZIP contents were not scanned."
+  },
+  "findRowCandidates": {
+    "message": "Find candidates to scan"
+  },
+  "scanAllCandidates": {
+    "message": "Scan all candidates"
+  },
+  "candidateChecks": {
+    "message": "Scan of current candidates"
+  },
+  "ambiguousOrigin": {
+    "message": "The original receipt could not be matched to a specific copy."
+  },
+
+  "deleteReady": {
+    "message": "Verification is complete. Review the target list. No messages have been deleted."
+  },
+  "deletePreparing": {
+    "message": "Verifying deletion targets: $ARG1$ / $ARG2$ messages. No messages have been deleted.",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      }
+    }
+  },
+  "deletePreparingProgress": {
+    "message": "Number of verified deletion targets"
+  },
+  "deletePreparingHint": {
+    "message": "Message contents are being verified to avoid deleting the wrong mail. Nothing is deleted until you review the verified list and confirm deletion."
+  },
+  "resultActionsWait": {
+    "message": "Review changes and manual quarantine become available when scanning and deletion finish."
+  },
+  "scanFieldMail": {
+    "message": "Message size limit"
+  },
+  "scanFieldExpanded": {
+    "message": "Expanded scan size limit"
+  },
+  "scanFieldSeconds": {
+    "message": "ClamAV internal scan time limit"
+  },
+  "scanRangeError": {
+    "message": "Enter a whole number from $ARG2$ to $ARG3$ for $ARG1$.",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      },
+      "arg3": {
+        "content": "$3"
+      }
+    }
+  },
+  "scanChoiceError": {
+    "message": "Select a valid option for $ARG1$.",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "scanExpandedError": {
+    "message": "The expanded scan size limit must be at least the message size limit ($ARG1$ MiB).",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "qUnretainedFailure": {
+    "message": "Automatic quarantine could not be completed for a message whose details were removed by the history limit. Check the source and quarantine folders in Thunderbird. The message will not be moved again automatically. $ARG1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "moveIntakeExpired": {
+    "message": "The moved-message list could not be verified. History locations have been left unchanged. If needed, rescan the messages from Thunderbird’s message list."
+  },
+  "qDeadline": {
+    "message": "Quarantine verification timed out. Check the source and quarantine folders in Thunderbird. The message will not be moved again automatically."
+  },
   "mail001": {
     "message": "An update is required for integration.",
     "description": "連携用の更新が必要です。"
@@ -1633,8 +1751,8 @@
     "description": "受信後にメール全体を検査します。検査完了前の閲覧や添付操作は止めません。メール本文・添付は外部サービスに送信しません。暗号化メールは復号せず、未検査として扱います。"
   },
   "mail341": {
-    "message": "Limits: 25 MiB per message, 100 MiB after extraction, and 120 seconds per scan. Starting the dedicated clamd for the first time may take up to 60 additional seconds. Scans fail if ClamAV definitions are more than three days old. URL reputation-based phishing detection is disabled.",
-    "description": "上限は1通25MiB、展開後の合計100MiB、検査時間は最大120秒です。専用clamdの初回起動には、別に最大60秒かかります。ClamAVの定義が3日超古い場合は検査失敗として扱います。URLの評判によるフィッシング判定は無効です。"
+    "message": "Limits: 25 MiB per message, 100 MiB after extraction, and 120 seconds per scan. Starting the dedicated clamd for the first time may take up to 60 additional seconds. After three days Windows waits for updated definitions. Ubuntu and macOS continue scanning with a warning. URL reputation-based phishing detection is disabled.",
+    "description": "上限は1通25MiB、展開後の合計100MiB、検査時間は最大120秒です。専用clamdの初回起動には、別に最大60秒かかります。定義が3日を超えると、Windows では定義の更新まで検査を待機し、Ubuntu・macOS では警告を表示して検査を続けます。URLの評判によるフィッシング判定は無効です。"
   },
   "mail342": {
     "message": "What the statuses mean",
@@ -1805,8 +1923,8 @@
     "description": "メール検査用clamdが終了しました。"
   },
   "mail384": {
-    "message": "clamd's loaded definitions are outdated, or their age could not be determined.",
-    "description": "clamdの使用中の定義が古いか、更新日時を確認できません。"
+    "message": "The build date of the definitions loaded by clamd could not be determined.",
+    "description": "clamdが使用中の定義の作成日時を確認できません。"
   },
   "mail385": {
     "message": "clamd returned a warning. Scan coverage could not be confirmed.",
@@ -2672,10 +2790,7 @@
     "message": "Keep the incomplete or advisory result and its reason, and exclude it from the needs-attention count. This does not mean the scanner verified its safety. A rescan clears the review if the contents or finding reason change, or the contents cannot be verified."
   },
   "unreviewDescription": {
-    "message": "Remove the review mark and decision note, and include the result in needs attention again. The scan result is unchanged."
-  },
-  "reviewNote": {
-    "message": "Decision note (optional, up to 1000 characters)"
+    "message": "Remove the reviewed mark and include the result in needs-attention counts again. The scan result is unchanged. Any decision note from an earlier version will also be removed."
   },
   "reviewCountAction": {
     "message": "Mark as reviewed ($ARG1$ messages)",
@@ -2727,7 +2842,7 @@
     }
   },
   "reviewHelp": {
-    "message": "Select incomplete or advisory results and choose Mark as reviewed, with an optional decision note. The scan verdict and incomplete reason remain, while the result is excluded from attention counts and notifications. Filter by Reviewed to find them; Mark as unreviewed removes the mark and note. A rescan retains the mark only after verifying identical contents and incomplete reasons. Changes, unverifiable contents, threats and scan failures clear it. Reviewed does not guarantee safety. Review dates and notes are stored locally with scan history."
+    "message": "Select incomplete or advisory results and choose Mark as reviewed. The scan verdict and incomplete reason remain, while the result is excluded from attention counts and notifications. Filter by Reviewed to find them; Mark as unreviewed removes the mark. A rescan retains the mark only after verifying identical contents and incomplete reasons. Changes, unverifiable contents, threats and scan failures clear it. Reviewed does not guarantee safety. Review dates are stored locally with scan history. Decision notes saved in earlier versions remain visible and are removed when marking the result as unreviewed."
   },
   "reviewRowAction": {
     "message": "Mark reviewed"
@@ -2782,8 +2897,14 @@
   "scanHelperUpdate": {
     "message": "These scan settings require a helper update. Update it in Setup."
   },
+  "scanEmptyRead": {
+    "message": "Could not retrieve the message contents."
+  },
+  "scanEmptyRetry": {
+    "message": "The message contents could not be retrieved. The message will be located again before retrying."
+  },
   "scanSizeExceeded": {
-    "message": "The message is empty or exceeds the $ARG1$ MiB scan limit.",
+    "message": "The message exceeds the $ARG1$ MiB scan limit.",
     "placeholders": {
       "arg1": {
         "content": "$1"
@@ -2939,7 +3060,7 @@
     "message": "This extension requests full access to Thunderbird and your computer. Confirmation dialogs before operations such as permanent deletion are retained."
   },
   "directLimitsHelp": {
-    "message": "Configure scan limits in Settings. Encrypted or oversized content that cannot be fully scanned is reported as incomplete. Definitions older than three days cause scanning to fail."
+    "message": "Configure scan limits in Settings. Encrypted or oversized content that cannot be fully scanned is reported as incomplete. After three days Windows waits for updated definitions. Ubuntu and macOS continue scanning with a warning."
   },
   "directScanHelp": {
     "message": "In Settings, choose additional phishing, OLE2 macro and PUA detection: off, results only, or notify on detection. Disabling notifications globally also disables these notifications. Advisory findings are separate from malware and do not automatically trigger quarantine. Regular malware scanning, encryption alerts and limit alerts stay enabled. Limits are 5–100 MiB for whole messages, 25–500 MiB expanded (at least the message limit), and 10–120 seconds for internal scanning. Changes apply to subsequent scans. Applied settings are stored under Detection names and scan information. The integrated scanner is updated with the extension."
@@ -2994,15 +3115,137 @@
     "message": "Install ClamAV and Python 3.10+ with Homebrew. No separate helper or background service is needed. These commands add packages and download definitions from the official mirror."
   },
   "directMacDefinitions": {
-    "message": "The creation command refuses to overwrite an existing configuration file; inspect it if creation fails. Complete the first FreshClam update, then check the connection again. Update definitions regularly: definitions older than three days cause scans to fail. Python from python.org is also supported. The macOS-provided Python is not used."
+    "message": "The creation command refuses to overwrite an existing configuration file; inspect it if creation fails. Complete the first FreshClam update, then check the connection again. Update definitions regularly. Scanning continues with older definitions and Settings shows a warning after three days. Python from python.org is also supported. The macOS-provided Python is not used."
   },
   "startupRecovery": {
     "message": "Initialization failed. Check that storage is available, then click Check connection again to retry."
   },
+  "incomingReceiptPending": {
+    "message": "Incoming mail reception is paused and will resume after message listing or storage recovers. Keep Thunderbird open until recovery because this pending reception is not saved. $1"
+  },
+  "draftAutoScanHelp": {
+    "message": "Drafts are excluded from automatic scanning of new mail. You can still scan them manually by selecting messages or scanning their folder."
+  },
+  "qReceiptChecking": {
+    "message": "Inspection is pending while checking whether this message is already quarantined."
+  },
+  "scanInputTimeout": {
+    "message": "Message lookup, retrieval, or verification did not finish within 60 seconds. Try scanning again later."
+  },
+  "messageDetails": {
+    "message": "Review message"
+  },
+  "messageDismiss": {
+    "message": "Dismiss"
+  },
+  "messageRefresh": {
+    "message": "Reload"
+  },
+  "messageClose": {
+    "message": "Close"
+  },
+  "messageWarning": {
+    "message": "Review the operation results"
+  },
+  "messageError": {
+    "message": "The operation could not be completed"
+  },
+  "messageGuidance": {
+    "message": "Review this message and, if needed, your settings or scan results before trying again."
+  },
+  "messageRefreshError": {
+    "message": "The view could not be refreshed. Displayed information may be out of date."
+  },
+  "messageDeleteNotStarted": {
+    "message": "No messages have been deleted. Rescan the targets and review the results before trying again."
+  },
+  "messageBatchGuidance": {
+    "message": "Successful operations have already taken effect. Review the scan results and the errors for each target."
+  },
+  "messagePrevious": {
+    "message": "A problem reported in this tab"
+  },
+  "messageClear": {
+    "message": "Clear this notice"
+  },
+  "messageEffects": {
+    "message": "The operation may have taken partial effect. Check the scan results and the messages before running it again."
+  },
+  "receiptRecoveryTitle": {
+    "message": "Check for uninspected messages"
+  },
+  "receiptRecoveryHint": {
+    "message": "Incoming message intake reached its limit. Some messages may remain uninspected. Use the Scan tab to inspect inboxes and filter destination folders in accounts that had automatic inspection enabled. Dismiss this notice only after reinspection."
+  },
+  "receiptRecoveryScan": {
+    "message": "Choose folders to inspect"
+  },
+  "receiptRecoveryClear": {
+    "message": "Reinspection finished: dismiss this notice"
+  },
+  "receiptRecoveryChanged": {
+    "message": "More messages require reinspection. Review the notice again."
+  },
+  "idleAutomaticLabel": {
+    "message": "Prioritize typing while composing mail"
+  },
+  "idleAutomaticHint": {
+    "message": "In the compose window, new mail waits until the computer is idle for 30 seconds. Scanning can proceed while you read mail or use another application."
+  },
+  "idleAutomaticWaiting": {
+    "message": "Automatic inspection is waiting for 30 seconds without computer input. Pending messages have not been inspected."
+  },
+  "installerSavedLocation": {
+    "message": "Saved location: $ARG1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "installerSaved": {
+    "message": "Saved the installer file. Run the displayed command in the folder where you saved it."
+  },
+  "incomingSummary": {
+    "message": "Incoming messages waiting: $ARG1$. Oldest received: $ARG2$.",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      }
+    }
+  },
+  "incomingTargetMissing": {
+    "message": "The received message could not be found. It may have been moved or deleted."
+  },
+  "incomingTargetAmbiguous": {
+    "message": "Multiple messages match this receipt. The original could not be identified."
+  },
+  "incomingTargetMoved": {
+    "message": "A candidate was found at a different location. Its identity could not be verified."
+  },
+  "incomingCoverage": {
+    "message": "If no delivery event or receipt exists, the extension cannot identify the missed message automatically. In Scan, select the receiving folders and filter destinations to inspect the messages still present."
+  },
+  "incomingRecoveryFolders": {
+    "message": "Folders with missed deliveries: $ARG1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "incomingKnownCopies": {
+    "message": "Multiple messages in the same account shared these identifiers. The original cannot be distinguished after restart."
+  },
   "directMissingDefinitions": {
-    "message": "Definitions are missing or outdated. Update them with FreshClam."
+    "message": "Definitions are missing or their metadata could not be verified. Check the FreshClam update status."
   },
   "definitionUpdating": { "message": "Trying to update virus definitions. Messages are waiting to be scanned." },
+  "definitionAgeWaiting": {"message": "Virus definitions are over three days old ($ARG1$). Scanning will resume after the update.", "placeholders": {"arg1": {"content": "$1"}}},
+  "summaryDefinitionWaiting": {"message": "History $ARG1$ / Attention $ARG2$ / Queued $ARG3$ (waiting for virus definitions) / Filtered $ARG4$", "placeholders": {"arg1": {"content": "$1"}, "arg2": {"content": "$2"}, "arg3": {"content": "$3"}, "arg4": {"content": "$4"}}},
   "definitionWaiting": { "message": "Waiting for virus definitions. Scanning will resume automatically." },
   "definitionSourceHeading": { "message": "Virus definition folder" },
   "legacyDefinitionFolder": { "message": "Legacy GUI (uses the shared folder after migration)" },
@@ -3016,6 +3259,343 @@
     "message": "Install official 64-bit ClamAV under Program Files and python.org Python 3.13–3.15 (64-bit) in the default per-user location. Use clamav-gui to update shared definitions. For standalone use, run the PowerShell commands below."
   },
   "directWindowsDefinitions": {
-    "message": "After FreshClam finishes, choose Check connection again. Update the definitions regularly. Definitions older than three days prevent scanning."
+    "message": "Windows waits for updated definitions after three days and automatically resumes scanning."
+  },
+  "locateFull": {
+    "message": "There is no room for a separate result. Remove unneeded history first."
+  },
+  "locateHeading": {
+    "message": "Identify messages for this operation"
+  },
+  "locateSummary": {
+    "message": "$ARG2$ of $ARG1$ messages could not be identified.",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      }
+    }
+  },
+  "locateContinue": {
+    "message": "Continue to $ARG1$ ($ARG2$ messages)",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      }
+    }
+  },
+  "locateFinish": {
+    "message": "Close"
+  },
+  "locateFinished": {
+    "message": "Finished checking the targets."
+  },
+  "locateExclude": {
+    "message": "Exclude from this operation"
+  },
+  "locateExcluded": {
+    "message": "Excluded from this operation."
+  },
+  "locateSearch": {
+    "message": "Find this message again"
+  },
+  "locateSearching": {
+    "message": "Searching for candidates…"
+  },
+  "locateVerified": {
+    "message": "Contents match. Current folder: $ARG1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "locateUnverified": {
+    "message": "The original could not be verified. You can scan a candidate separately."
+  },
+  "locateMissing": {
+    "message": "The message could not be located."
+  },
+  "locateScan": {
+    "message": "Scan the candidate in $ARG1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "locateQueued": {
+    "message": "A candidate scan was requested. Its result appears in a separate row."
+  },
+  "findVerified": {
+    "message": "Original message identified"
+  },
+  "findSingle": {
+    "message": "One candidate"
+  },
+  "findMultiple": {
+    "message": "Multiple candidates"
+  },
+  "findMissing": {
+    "message": "No candidate"
+  },
+  "findLinked": {
+    "message": "Candidate scan on record"
+  },
+  "findFailed": {
+    "message": "Could not process"
+  },
+  "findStop": {
+    "message": "Stop and close"
+  },
+  "findProgress": {
+    "message": "Processing $ARG1$ of $ARG2$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      }
+    }
+  },
+  "findSummary": {
+    "message": "Searched $ARG1$ records. Expand a group to select its original records together.",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "findGroup": {
+    "message": "$ARG1$ ($ARG2$)",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      }
+    }
+  },
+  "findSelect": {
+    "message": "Select original records in this group ($ARG1$)",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "findScan": {
+    "message": "Scan all single candidates separately ($ARG1$)",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "findCount": {
+    "message": "Find messages needing attention ($ARG1$)",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "findSelected": {
+    "message": "Selected $ARG1$ records in Results.",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "findVerdict": {
+    "message": "Separately scanned candidate: $ARG1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "findPrevious": {
+    "message": "A candidate scan was requested previously."
+  },
+  "findHeading": {
+    "message": "Find messages needing attention"
+  },
+  "findShowResults": {
+    "message": "Show only candidate scan results"
+  },
+  "findResultsView": {
+    "message": "Separate candidate scan results"
+  },
+  "findBack": {
+    "message": "Return to Needs attention"
+  },
+  "autoCandidateState": {
+    "message": "Candidate: $ARG1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "candidateFolderDiff": {
+    "message": "folder"
+  },
+  "candidateSizeDiff": {
+    "message": "size"
+  },
+  "candidateIdDiff": {
+    "message": "Thunderbird numeric ID"
+  },
+  "candidateOldDiff": {
+    "message": "location mismatch recorded by an earlier version"
+  },
+  "candidateOriginDetail": {
+    "message": "Identity with the original receipt is unconfirmed. Receipt folder: $ARG1$. Difference at lookup: $ARG2$.",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      }
+    }
+  },
+  "candidateNoProof": {
+    "message": "The contents of the scanned candidate could not be verified."
+  },
+  "candidateChanged": {
+    "message": "The candidate moved or changed during retrieval."
+  },
+  "candidateAmbiguous": {
+    "message": "Original message is ambiguous"
+  },
+  "scanAccountTitle": {
+    "message": "Account to scan"
+  },
+  "scanRunningTitle": {
+    "message": "Folder scan progress"
+  },
+  "scanPreviousTitle": {
+    "message": "Previous folder scan"
+  },
+  "scanInterruptedTitle": {
+    "message": "Interrupted folder scan"
+  },
+  "scanRecordSummary": {
+    "message": "$ARG1$ / $ARG2$ / $ARG3$ messages",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      },
+      "arg3": {
+        "content": "$3"
+      }
+    }
+  },
+  "scanViewResults": {
+    "message": "View scan results"
+  },
+  "scanClearRecord": {
+    "message": "Clear record"
+  },
+  "folderSelectionCompact": {
+    "message": "Selected $ARG1$ / $ARG2$ folders shown",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      }
+    }
+  },
+  "folderClearSelectionShort": {
+    "message": "Clear selection"
+  },
+  "settingsSave": {
+    "message": "Save"
+  },
+  "settingsDiscard": {
+    "message": "Discard changes"
+  },
+  "settingsUnsaved": {
+    "message": "You have unsaved changes."
+  },
+  "settingsSaving": {
+    "message": "Saving settings…"
+  },
+  "settingsInvalidFields": {
+    "message": "Check the entered values."
+  },
+  "settingsSaveFailed": {
+    "message": "Could not save settings: $ARG1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "settingsSavedHealthFailed": {
+    "message": "Settings saved. Connection check failed: $ARG1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "bulkActionLabel": {
+    "message": "Bulk action"
+  },
+  "bulkExecute": {
+    "message": "Apply"
+  },
+  "summaryIdleWaiting": {
+    "message": "History: $ARG1$ / Requiring attention: $ARG2$ / Queued: $ARG3$ (waiting while composing) / Matching filters: $ARG4$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      },
+      "arg3": {
+        "content": "$3"
+      },
+      "arg4": {
+        "content": "$4"
+      }
+    }
+  },
+  "summaryIdleUnknown": {
+    "message": "History: $ARG1$ / Requiring attention: $ARG2$ / Queued: $ARG3$ (checking activity state) / Matching filters: $ARG4$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      },
+      "arg3": {
+        "content": "$3"
+      },
+      "arg4": {
+        "content": "$4"
+      }
+    }
+  },
+  "settingsConflict": {
+    "message": "Settings changed in another window. Discard your edits to reload the latest settings."
   }
 }

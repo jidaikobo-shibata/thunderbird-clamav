@@ -26,7 +26,8 @@ html { scroll-padding-block-start: 9rem; }
 .selection-bar { border: 1px solid GrayText; border-radius: 6px; padding: 12px; }
 .danger { font-weight: bold; }
 .hint, .engine, .mail-location, time { font-size: .85rem; }
-#action-status { min-height: 1.65em; margin: 12px 0; overflow-wrap: anywhere; }
+#action-status:empty { margin: 0; }
+#action-status { margin: 12px 0; overflow-wrap: anywhere; }
 #issue, #batch-report { border: 2px solid GrayText; padding: 12px 24px; }
 .table-scroll { overflow-x: auto; margin-top: 16px; }
 table { width: 100%; border-collapse: collapse; }
@@ -35,8 +36,21 @@ th, td { text-align: left; vertical-align: top; border-bottom: 1px solid GrayTex
 th:nth-child(2) { min-width: 125px; }
 td:nth-child(3) { min-width: 180px; max-width: 380px; }
 td:nth-child(4) { min-width: 170px; max-width: 360px; }
-td:last-child { min-width: 110px; }
-td button { display: block; margin-bottom: 8px; width: 100%; }
+#results td { padding-block: 7px; }
+#panel-results { line-height: 1.4; }
+#panel-results .selection-bar { gap: 8px; padding: 8px; }
+#bulk-action { width: auto; max-width: 100%; }
+#panel-results :is(.selection-bar button, .selection-bar select) { min-height: 34px; padding: 4px 10px; }
+.row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0; margin-top: 4px; }
+.row-actions button { display: inline-block; width: auto; margin: 0; min-height: 28px; padding: 3px 6px; border: 0; background: transparent; color: LinkText; font-size: .875rem; text-decoration: underline; }
+.row-actions button:first-child { padding-inline-start: 0; }
+.row-actions button:not([hidden]) ~ button:not([hidden]) { border-inline-start: 1px solid GrayText; }
+.row-actions button.danger { color: #b3261e; }
+@media (prefers-color-scheme: dark) { .row-actions button.danger { color: #ff9b92; } }
+.row-actions button:disabled { color: GrayText; text-decoration: none; }
+@media (forced-colors: active) { .row-actions button.danger { color: LinkText; } .row-actions button:disabled { color: GrayText; } }
+
+.forget-action { white-space: nowrap; }
 .state { font-weight: bold; }
 [data-status="detected"] .state, [data-status="error"] .state { text-decoration: underline double; }
 [data-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
@@ -44,10 +58,10 @@ time, .sender, .subject, .engine, .signatures, .mail-location { display: block; 
 summary { cursor: pointer; }
 .pagination { justify-content: center; margin: 20px 0; }
 #panel-settings { max-width: 900px; }
-.folder-progress { padding: 16px; border: 1px solid GrayText; border-radius: 6px; margin-bottom: 20px; }
+.folder-progress { padding: 16px; border: 1px solid GrayText; border-radius: 6px; margin: 20px 0; }
 .folder-progress h3 { margin: 0; }
 .folder-progress p { margin: 8px 0; overflow-wrap: anywhere; }
-.folder-progress progress { display: block; width: 100%; height: 20px; accent-color: Highlight; }
+.folder-progress progress, #delete-preparation-bar { display: block; width: 100%; height: 20px; accent-color: Highlight; }
 dialog { width: min(800px, calc(100% - 48px)); max-height: calc(100% - 48px); box-sizing: border-box; border: 2px solid GrayText; border-radius: 8px; padding: 24px; }
 dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .dialog-targets { max-height: 35vh; overflow: auto; border: 1px solid GrayText; margin-bottom: 16px; padding-right: 12px; }
@@ -57,12 +71,23 @@ dialog .actions { margin-top: 20px; }
 @media (max-width: 850px) { .filters { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 500px) { main { padding: 12px; } .filters { grid-template-columns: 1fr; } dialog { padding: 12px; } }
 
-.scan-picker { display: grid; grid-template-columns: minmax(160px,1fr) minmax(220px,2fr) auto; gap: 12px; align-items: end; }
+.scan-picker { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#panel-scan { line-height: 1.4; }
+#panel-scan .scan-picker label { display: flex; flex: 1 1 280px; align-items: center; gap: 8px; min-width: 0; }
+#panel-scan .scan-picker label span { flex-shrink: 0; }
+#panel-scan .scan-picker label :is(select, input) { min-width: 0; }
+#panel-scan :is(button, select, input[type="search"]) { min-height: 34px; padding: 4px 10px; }
+#folder-picker { margin: 12px 0 8px; min-width: 0; padding: 8px 12px 12px; }
+.folder-selection-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 14px 0 5px; }
+#folder-selection-count { margin: 0; flex: 1 1 auto; }
+#panel-scan p:empty { display: none; }
+#panel-scan #scan-target-label { margin: 6px 0; }
+#panel-scan .folder-progress { padding: 12px; margin: 14px 0; }
 #panel-scan, #panel-help { max-width: 1000px; }
 .connection-status { border: 1px solid GrayText; border-radius: 6px; padding: 16px; margin: 24px 0; }
 .connection-status h3 { margin-top: 0; }
 #scan-target-label, #health-result, #last-scan-result { overflow-wrap: anywhere; }
-@media (max-width: 600px) { .scan-picker { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { #panel-scan .scan-picker label { flex-wrap: wrap; } }
 
 @media (max-width: 600px) { [role="tab"] { padding: 6px 1px; font-size: .9rem; } }
 
@@ -85,12 +110,12 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid GrayText
 
 #folder-options { max-height: 22rem; overflow: auto; border: 1px solid GrayText; border-radius: 4px; }
 #folder-options:empty { display: none; }
-#folder-options label { display: flex; gap: 8px; align-items: center; min-height: 44px; padding: 4px 12px; overflow-wrap: anywhere; }
+#folder-options label { display: flex; gap: 8px; align-items: center; min-height: 30px; box-sizing: border-box; padding: 3px 10px; overflow-wrap: anywhere; }
 #folder-options label:has(input:checked) { background: color-mix(in srgb, Highlight 12%, Canvas); }
-#folder-options input { flex-shrink: 0; }
+#folder-options input { flex-shrink: 0; margin: 0; }
+#folder-options label:focus-within { outline: 2px solid Highlight; outline-offset: -2px; }
 .folder-target-list { max-height: 30vh; overflow: auto; overflow-wrap: anywhere; }
 
-#forget-selected { margin-inline-start: 12px; }
 #selection-expansion:has(button[hidden]) { display: none; }
 #batch-progress { overflow-wrap: anywhere; }
 
@@ -102,10 +127,28 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid GrayText
 #quarantine-settings > div { margin-block: 16px; }
 #quarantine-settings select { margin-block: 4px 8px; }
 
-#review-note { width: 100%; box-sizing: border-box; font: inherit; }
 
 #results tr[data-attention="true"] { background-color: color-mix(in srgb, #d49600 16%, Canvas); }
 
 #settings-form input[type="number"] { font: inherit; min-height: 44px; padding: 4px 8px; width: 8rem; box-sizing: border-box; }
 #scan-phishing, #scan-macros, #scan-pua { margin-bottom: 12px; }
 .scanPolicy { display: block; font-size: .85rem; margin-top: 8px; }
+
+.field-error { display: block; color: light-dark(#a40000, #ffb4ab); margin-block: .25rem .75rem; }
+[aria-invalid="true"] { border: 2px solid light-dark(#a40000, #ffb4ab); }
+
+.operation-error, .background-error { border: 2px solid GrayText; border-inline-start-width: 6px; padding: 12px; margin: 12px 0; overflow-wrap: anywhere; }
+.operation-error p, #message-detail, #message-guidance { white-space: pre-wrap; overflow-wrap: anywhere; }
+.background-error { max-height: 25vh; overflow: auto; }
+body { padding-bottom: 24px; }
+
+/* The originating tab exposes the error after the message dialog closes. */
+body:has(#message-dialog[open]) .operation-error { visibility: hidden; }
+
+#settings-save-bar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid GrayText; background: Canvas; }
+#settings-status { flex: 1 1 220px; margin: 0; overflow-wrap: anywhere; }
+#settings-save-bar button { min-height: 34px; }
+#settings-save-bar #settings-save:not(:disabled) { background: Highlight; color: HighlightText; border-color: Highlight; font-weight: bold; }
+#settings-status[data-error="true"] { font-weight: bold; }
+
+html:has(#panel-settings:not([hidden])) { scroll-padding-bottom: 100px; }
