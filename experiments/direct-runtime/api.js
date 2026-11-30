@@ -7,7 +7,7 @@ var clamDirect = (() => {
   const { NetUtil } = ChromeUtils.importESModule("resource://gre/modules/NetUtil.sys.mjs");
   const { setTimeout, clearTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
   const MAX_FRAME = 128 * 1024;
-  const OPERATIONS = new Set(["health", "begin", "chunk", "end", "abort", "refreshDefinitions"]);
+  const OPERATIONS = new Set(["health", "begin", "chunk", "end", "abort"]);
   // SDDL may express file masks using generic or directory-service abbreviations.
   const readRights = /^(FR|FX|GR|GX|RC|CC|SW|WP|LO)*$/;
   const ancestorRights = /^(FR|FX|GR|GX|RC|CC|SW|WP|LO|DC|LC)*$/;
@@ -247,7 +247,7 @@ var clamDirect = (() => {
       const work = async () => {
         if (this.sessions.get(token) !== session || session.closing) throw new Error("Scanner connection closed");
         let timer;
-        const expired = new Promise((_, reject) => { timer = setTimeout(() => { void this.close(token).catch(() => {}); reject(new Error("Scanner request timed out")); }, value.op === "end" || value.op === "refreshDefinitions" ? (Services.appinfo.OS === "Darwin" ? 360000 : 225000) : 15000); });
+        const expired = new Promise((_, reject) => { timer = setTimeout(() => { void this.close(token).catch(() => {}); reject(new Error("Scanner request timed out")); }, value.op === "end" ? (Services.appinfo.OS === "Darwin" ? 360000 : 225000) : 15000); });
         const transfer = async () => {
           await session.process.stdin.write(new Uint32Array([bytes.length]).buffer);
           await session.process.stdin.write(bytes.buffer);

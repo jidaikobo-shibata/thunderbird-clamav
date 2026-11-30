@@ -6,7 +6,6 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -119,7 +118,7 @@ exit 1
                     with patch.object(host, "scan") as scan:
                         self.assertEqual(session.handle(end)["status"], "error")
                         scan.assert_not_called()
-                health.return_value = {"status": "ready", "engine": "ClamAV test", "definitionTimestamp": time.time()}
+                health.return_value = {"status": "ready", "engine": "ClamAV test", "definitionTimestamp": 1000}
                 self.assertEqual(session.handle({"op": "health", **shared})["definitionSource"], "gui")
                 health.assert_called_once_with(str(root / "database"))
                 session.handle({"op": "begin", "size": 1, **shared})
@@ -152,30 +151,6 @@ exit 1
                         with self.assertRaises(OSError), host.windows_definitions(source):
                             pass
 
-    def test_recovery_updates_shared_database_under_exclusive_lock(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp).resolve()
-            database = root / "ClamAV" / "database"
-            scanner = root / "clamscan.exe"
-            updater = root / "freshclam.exe"
-            updater.touch()
-            def run(args, **kwargs):
-                self.assertEqual(args[0], str(updater))
-                self.assertIn("--datadir=" + str(database), args)
-                with self.assertRaises(OSError), host.windows_definitions("addon"):
-                    pass
-                return subprocess.CompletedProcess(args, 0)
-            with patch.dict(os.environ, LOCALAPPDATA=str(root), XDG_DATA_HOME=str(root)), \
-                    patch.object(host, "DATABASE", str(database)), patch.object(host, "TEMP_ROOT", str(root)), \
-                    patch.object(host, "CLAMSCAN", str(scanner)), \
-                    patch.object(host, "health", side_effect=[
-                        {"status": "ready", "definitionTimestamp": time.time() - 4 * 86400},
-                        {"status": "ready", "definitionTimestamp": time.time()},
-                    ]), \
-                    patch.object(host.subprocess, "run", side_effect=run) as execute:
-                self.assertEqual(host.refresh_windows_definitions("addon")["status"], "ready")
-                execute.assert_called_once()
-
     def test_partial_database_is_rejected_before_scanning(self):
         with tempfile.TemporaryDirectory(prefix="定義 test ") as directory:
             with patch.object(host, "DATABASE", directory), patch.object(host, "CLAMSCAN", sys.executable), \
@@ -196,7 +171,6 @@ exit 1
             version = b"ClamAV 1.5.5/123/Mon Nov 20 00:00:00 2000"
             with patch.object(host.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, version, b"")):
                 self.assertEqual(host.health()["status"], "ready")
-                self.assertTrue(host.windows_health(host.DATABASE)["waitForDefinitions"])
 
     def test_timeout_and_failed_launch_remove_temporary_input(self):
         with tempfile.TemporaryDirectory(prefix="メール test ") as directory:

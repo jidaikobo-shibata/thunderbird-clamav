@@ -1,7 +1,7 @@
 # ClamAV Mail Check / ClamAV メール検査
 
 Thunderbirdのメールを、コンピューターにインストールしたClamAVで検査する拡張機能です。
-このブランチは **0.30.2** です。補助プログラムの別途インストールは不要です。
+このブランチは **0.30.1** です。補助プログラムの別途インストールは不要です。
 
 設定の「暗号化ZIPだけが未検査の場合は、要確認件数と通知から除く」は、保存済みの履歴にも適用します。検査結果には暗号化ZIPの中身が未検査であることが残ります。
 
@@ -12,7 +12,7 @@ Thunderbirdのメールを、コンピューターにインストールしたCla
 
 ## インストール
 
-1. Ubuntu・macOS・Windows ともに、共通XPI `dist/clam-mail-check-direct-0.30.2.xpi` を用意します。
+1. Ubuntu・macOS・Windows ともに、共通XPI `dist/clam-mail-check-direct-0.30.1.xpi` を用意します。
 2. Thunderbirdのアドオンマネージャーで、歯車メニューの「ファイルからアドオンをインストール」を選び、XPIを指定します。
 3. 表示される権限を確認してインストールします。Experiment APIを使用するため、Thunderbirdとコンピューターへの全面アクセス権限が必要です。
 4. ツールバーのアイコンから画面を開き、「設定」末尾の「ClamAVの状態」で「接続を再確認」を押します。ClamAVが未導入なら、表示される導入手順に従います。ウイルス定義の初回更新も完了させてください。
@@ -27,7 +27,7 @@ Thunderbirdのメールを、コンピューターにインストールしたCla
 - ClamAVと更新済みの定義。Ubuntuは`/usr/bin/clamscan`・`/usr/sbin/clamd`、macOSはHomebrew版を使用します。
 - 0.20.0a7は利用者からUbuntu・Apple Silicon Mac双方で動作良好との報告がありました。
 - Intel Macは実機未検証で、今後確認予定です。
-- Snap・Flatpak版、Thunderbirdの他のメジャーバージョンは未検証です。0.30.2の共通XPIは153.0〜161.*をインストール対象とし、153 ESR・160・161で同じファイルを検証してから配布します。
+- Snap・Flatpak版、Thunderbirdの他のメジャーバージョンは未検証です。0.30.1の共通XPIは153.0〜161.*をインストール対象とし、153 ESR・160・161で同じファイルを検証してから配布します。
 
 ClamAVは別途必要です。Ubuntu / Debian向けの導入例は次のとおりです。OSのパッケージを変更する操作です。
 
@@ -41,7 +41,7 @@ sudo apt install clamav clamav-daemon clamav-freshclam
 
 Thunderbird 153.0〜161.*、公式 Windows x64 版 ClamAV（MSI の標準配置）、python.org の 64 ビット版 CPython 3.13〜3.15 が必要です。Python はユーザー単位の標準配置を選びます。探索先は `%LOCALAPPDATA%` 配下の `Python\pythoncore-3.XX-64` と `Programs\Python\Python3XX` です（XX は 13、14、15）。再解析ポイントは拒否します。ClamAV は 64 ビットの Program Files 内の `ClamAV\clamscan.exe` を使用します。既定のアクセス権のまま使用してください。[ClamAV 公式配布](https://www.clamav.net/downloads)・[Python 公式配布](https://www.python.org/downloads/windows/)
 
-同じ Windows ユーザーで clamav-gui を併用すると、両アプリは既定で `%LOCALAPPDATA%\ClamAV\database` の定義を共有します。先にアドオンを更新し、FreshClam を直接起動する既存タスクを停止してから、GUI の定義更新を有効にしてください。旧 GUI を選択済みの環境は、GUI の初回更新と読み込み検証が成功するまで旧定義を使用します。Windows では定義が不足しているか3日を超えて古い場合、起動時に GUI の登録済み更新タスクを呼び出します。タスクを起動できない共有定義環境では FreshClam を排他実行します。更新要求は最大1時間に1回で、更新中の新着メールは待機し、定義を確認できた後に自動で検査します。
+同じ Windows ユーザーで clamav-gui を併用すると、両アプリは既定で `%LOCALAPPDATA%\ClamAV\database` の定義を共有します。先にアドオンを更新し、FreshClam を直接起動する既存タスクを停止してから、GUI の定義更新を有効にしてください。旧 GUI を選択済みの環境は、GUI の初回更新と読み込み検証が成功するまで旧定義を使用します。定義更新中に未検査となったメールは、更新後に再検査してください。
 
 GUI を使わない場合は、通常ユーザーの PowerShell で次を実行してください。検査中にロックを取得できなければ、検査後に再実行します。
 
@@ -61,7 +61,7 @@ try {
 }
 ~~~
 
-手動で更新する場合も同じコマンドを使えます。XPI をファイルから導入し、「設定」で接続を再確認してください。Windows 版は1通ごとに定義を読み込むため、連続検査には時間がかかります。サービスや別途登録する補助プログラムは不要です。
+更新時も同じコマンドを実行します。3日を超えた定義でも検査を続け、「設定」に警告を表示します。XPI をファイルから導入し、「設定」で接続を再確認してください。Windows 版は1通ごとに定義を読み込むため、連続検査には時間がかかります。サービスや別途登録する補助プログラムは不要です。
 
 アドオン更新時は旧版に上書きして設定・履歴を引き継ぎます。削除はアドオンマネージャーから行います。Python、ClamAV、ユーザー別の定義と設定ファイルは残ります。
 
@@ -200,7 +200,7 @@ python3 -B scripts/check_source.py
 python3 -B scripts/build_direct_mail_check.py
 ```
 
-ビルド結果は `dist/clam-mail-check-direct-0.30.2.xpi` です。JavaScriptのテストにはNode.js 22以降を使います。
+ビルド結果は `dist/clam-mail-check-direct-0.30.1.xpi` です。JavaScriptのテストにはNode.js 22以降を使います。
 
 ```bash
 for test_file in tests/*.test.mjs; do

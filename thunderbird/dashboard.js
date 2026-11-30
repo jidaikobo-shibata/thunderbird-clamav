@@ -752,7 +752,7 @@ function renderRecords() {
       [folderLabel(origin.locator.folder, folderNames), origin.differences.map(reason => candidateDifferences[reason]).join(" / ")]) : "";
     setText(entry.parts.originProof, originDetail);
     entry.parts.originProof.hidden = !originDetail;
-    setText(entry.parts.detail, [candidateDetail, checks.length ? t("ambiguousOrigin", "受付時の原本との一致は未確認です。") : encryptedZipOnly(record) ? t("zipUnscanned", "暗号化ZIPの中身は未検査です。") : record.status === "queued" && latest.lastHealth?.waitForDefinitions ? t("definitionWaiting", "ウイルス定義の更新待ちです。更新後に自動で検査します。") : scanHistoryDescription(record) || localizeDetail(record), advisoryDescription(record), quarantineSummary(record, folderNames), isReviewed(record) && record.review.note ? t("reviewMemo", "判断メモ：$1", [record.review.note]) : ""].filter(Boolean).join(" "));
+    setText(entry.parts.detail, [candidateDetail, checks.length ? t("ambiguousOrigin", "受付時の原本との一致は未確認です。") : encryptedZipOnly(record) ? t("zipUnscanned", "暗号化ZIPの中身は未検査です。") : scanHistoryDescription(record) || localizeDetail(record), advisoryDescription(record), quarantineSummary(record, folderNames), isReviewed(record) && record.review.note ? t("reviewMemo", "判断メモ：$1", [record.review.note]) : ""].filter(Boolean).join(" "));
     setText(entry.parts.signatures, (record.signatures || []).join(" / "));
     setText(entry.parts.engine, record.engine || "");
     setText(entry.parts.scanPolicy, record.scanSettings ? policyDescription(record.scanSettings) : "");
@@ -776,9 +776,7 @@ function renderRecords() {
   $("tab-results").setAttribute("aria-label", t("mail142", "検査結果、確認が必要$1件", [attention]));
   $("tab-results").title = t("mail143", "確認が必要$1件", [attention]);
   const summaryValues = [latest.records.length, attention, waiting, filtered.length];
-  setText($("summary"), waiting > 0 && latest.lastHealth?.waitForDefinitions
-    ? t("summaryDefinitionWaiting", "履歴$1件 ／ 確認が必要$2件 ／ 検査待ち$3件（ウイルス定義の更新待ち） ／ 絞り込み結果$4件", summaryValues)
-    : waiting > 0 && latest.idleWaiting
+  setText($("summary"), waiting > 0 && latest.idleWaiting
     ? latest.idleState === "unknown"
       ? t("summaryIdleUnknown", "履歴$1件 ／ 確認が必要$2件 ／ 検査待ち$3件（操作状態の確認待ち） ／ 絞り込み結果$4件", summaryValues)
       : t("summaryIdleWaiting", "履歴$1件 ／ 確認が必要$2件 ／ 検査待ち$3件（メール作成中のため待機） ／ 絞り込み結果$4件", summaryValues)
@@ -1013,12 +1011,7 @@ function renderConnection() {
   const stamp = mostRecent?.definitionTimestamp;
   const warning = $("definition-age-warning");
   warning.hidden = health?.status === "error" || !Number.isFinite(stamp) || Date.now() - stamp * 1000 <= 3 * 86400000;
-  if (!warning.hidden) {
-    const date = [new Date(stamp * 1000).toLocaleString(uiLanguage())];
-    setText(warning, health?.waitForDefinitions
-      ? t("definitionAgeWaiting", "ウイルス定義の作成から3日を超えています（$1）。更新後に検査を再開します。", date)
-      : t("definitionAgeWarning", "ウイルス定義の作成から3日を超えています（$1）。現在の定義で検査を続けます。FreshClamの更新状況を確認してください。", date));
-  }
+  if (!warning.hidden) setText(warning, t("definitionAgeWarning", "ウイルス定義の作成から3日を超えています（$1）。現在の定義で検査を続けます。FreshClamの更新状況を確認してください。", [new Date(stamp * 1000).toLocaleString(uiLanguage())]));
   const guide = $("clamav-install-guide");
   if (!$("windows-definitions").hidden) {
     const shared = latest.settings.definitionSource === "gui";

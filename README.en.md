@@ -1,6 +1,6 @@
 # ClamAV Mail Check
 
-This Thunderbird extension scans messages locally with ClamAV. This branch builds **0.30.2** of the integrated Ubuntu/macOS/Windows scanner. No separately installed helper or Native Messaging registration is required. The published 0.20.0a5 release targets Ubuntu; 0.30.2 has not been published.
+This Thunderbird extension scans messages locally with ClamAV. This branch builds **0.30.1** of the integrated Ubuntu/macOS/Windows scanner. No separately installed helper or Native Messaging registration is required. The published 0.20.0a5 release targets Ubuntu; 0.30.1 has not been published.
 
 The optional encrypted ZIP preference excludes an incomplete scan from attention counts and alerts when its only finding is an encrypted ZIP. It applies to existing history. The ZIP contents remain marked as unscanned.
 
@@ -55,7 +55,7 @@ Executable discovery uses fixed installation locations, validates symlink target
 
 Use Thunderbird 153.0 through 161.*, the official x64 ClamAV MSI in its default Program Files location, and a per-user installation of 64-bit python.org CPython 3.13, 3.14 or 3.15. The extension checks the default Python install manager and classic installer directories under `%LOCALAPPDATA%` (`Python\pythoncore-3.XX-64` or `Programs\Python\Python3XX`). Reparse points are rejected. Keep the default installation directory permissions. [ClamAV downloads](https://www.clamav.net/downloads) and [Python for Windows](https://www.python.org/downloads/windows/).
 
-Under the same Windows account, both apps default to `%LOCALAPPDATA%\ClamAV\database`. Upgrade the add-on first, stop any scheduled tasks that invoke FreshClam directly, then enable updates in clamav-gui. Existing legacy GUI selections follow the shared folder after the GUI completes its first update and verifies the definitions. On Windows, missing definitions or definitions older than three days trigger the registered GUI update task. When that task cannot start, the add-on can run FreshClam under the shared database lock. Update requests are limited to once per hour. Incoming messages wait and scan automatically when usable definitions are available.
+Under the same Windows account, both apps default to `%LOCALAPPDATA%\ClamAV\database`. Upgrade the add-on first, stop any scheduled tasks that invoke FreshClam directly, then enable updates in clamav-gui. Existing legacy GUI selections follow the shared folder after the GUI completes its first update and verifies the definitions. Retry mail scans interrupted by an update.
 
 Without the GUI, run the following in a regular PowerShell session. If a scan holds the lock, retry when the scan finishes.
 
@@ -75,7 +75,7 @@ try {
 }
 ~~~
 
-The same commands can be used for a manual update. Install the XPI and check the connection in Settings. Windows starts clamscan for each message. Folder scans take longer because each process loads its own definitions. No daemon service or helper registration is required. The supported configuration uses the standard local installation directories and their default access controls. Windows ARM64, 32-bit Thunderbird and other Thunderbird major versions are outside this build’s scope.
+Repeat these commands to refresh definitions. Scanning continues with older definitions and Settings shows a warning after three days. Install the XPI and check the connection in Settings. Windows starts clamscan for each message. Folder scans take longer because each process loads its own definitions. No daemon service or helper registration is required. The supported configuration uses the standard local installation directories and their default access controls. Windows ARM64, 32-bit Thunderbird and other Thunderbird major versions are outside this build’s scope.
 
 Install an update over the existing XPI to retain settings and history. Remove the extension in Add-ons Manager. Python, ClamAV and the per-user FreshClam configuration and database remain installed.
 
@@ -87,7 +87,7 @@ No additional Python or npm packages are needed:
 python3 -B scripts/build_direct_mail_check.py
 ```
 
-Install the shared `dist/clam-mail-check-direct-0.30.2.xpi` through Thunderbird's Add-ons Manager → gear menu → Install Add-on From File. The Experiment API requires full access to Thunderbird and the computer. Existing confirmations for quarantine and permanent deletion remain.
+Install the shared `dist/clam-mail-check-direct-0.30.1.xpi` through Thunderbird's Add-ons Manager → gear menu → Install Add-on From File. The Experiment API requires full access to Thunderbird and the computer. Existing confirmations for quarantine and permanent deletion remain.
 
 Open Settings and choose Check connection again. Start with a small manual folder scan. Automatic scanning is disabled for a new installation; select accounts only after checking results.
 

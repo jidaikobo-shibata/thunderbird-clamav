@@ -1751,8 +1751,8 @@
     "description": "受信後にメール全体を検査します。検査完了前の閲覧や添付操作は止めません。メール本文・添付は外部サービスに送信しません。暗号化メールは復号せず、未検査として扱います。"
   },
   "mail341": {
-    "message": "Limits: 25 MiB per message, 100 MiB after extraction, and 120 seconds per scan. Starting the dedicated clamd for the first time may take up to 60 additional seconds. After three days Windows waits for updated definitions. Ubuntu and macOS continue scanning with a warning. URL reputation-based phishing detection is disabled.",
-    "description": "上限は1通25MiB、展開後の合計100MiB、検査時間は最大120秒です。専用clamdの初回起動には、別に最大60秒かかります。定義が3日を超えると、Windows では定義の更新まで検査を待機し、Ubuntu・macOS では警告を表示して検査を続けます。URLの評判によるフィッシング判定は無効です。"
+    "message": "Limits: 25 MiB per message, 100 MiB after extraction, and 120 seconds per scan. Starting the dedicated clamd for the first time may take up to 60 additional seconds. Scanning continues with older definitions and Settings shows a warning after three days. URL reputation-based phishing detection is disabled.",
+    "description": "上限は1通25MiB、展開後の合計100MiB、検査時間は最大120秒です。専用clamdの初回起動には、別に最大60秒かかります。定義が3日を超えた場合も検査を続け、「設定」に警告を表示します。URLの評判によるフィッシング判定は無効です。"
   },
   "mail342": {
     "message": "What the statuses mean",
@@ -3060,7 +3060,7 @@
     "message": "This extension requests full access to Thunderbird and your computer. Confirmation dialogs before operations such as permanent deletion are retained."
   },
   "directLimitsHelp": {
-    "message": "Configure scan limits in Settings. Encrypted or oversized content that cannot be fully scanned is reported as incomplete. After three days Windows waits for updated definitions. Ubuntu and macOS continue scanning with a warning."
+    "message": "Configure scan limits in Settings. Encrypted or oversized content that cannot be fully scanned is reported as incomplete. Scanning continues with older definitions and Settings shows a warning after three days."
   },
   "directScanHelp": {
     "message": "In Settings, choose additional phishing, OLE2 macro and PUA detection: off, results only, or notify on detection. Disabling notifications globally also disables these notifications. Advisory findings are separate from malware and do not automatically trigger quarantine. Regular malware scanning, encryption alerts and limit alerts stay enabled. Limits are 5–100 MiB for whole messages, 25–500 MiB expanded (at least the message limit), and 10–120 seconds for internal scanning. Changes apply to subsequent scans. Applied settings are stored under Detection names and scan information. The integrated scanner is updated with the extension."
@@ -3243,10 +3243,6 @@
   "directMissingDefinitions": {
     "message": "Definitions are missing or their metadata could not be verified. Check the FreshClam update status."
   },
-  "definitionUpdating": { "message": "Trying to update virus definitions. Messages are waiting to be scanned." },
-  "definitionAgeWaiting": {"message": "Virus definitions are over three days old ($ARG1$). Scanning will resume after the update.", "placeholders": {"arg1": {"content": "$1"}}},
-  "summaryDefinitionWaiting": {"message": "History $ARG1$ / Attention $ARG2$ / Queued $ARG3$ (waiting for virus definitions) / Filtered $ARG4$", "placeholders": {"arg1": {"content": "$1"}, "arg2": {"content": "$2"}, "arg3": {"content": "$3"}, "arg4": {"content": "$4"}}},
-  "definitionWaiting": { "message": "Waiting for virus definitions. Scanning will resume automatically." },
   "definitionSourceHeading": { "message": "Virus definition folder" },
   "legacyDefinitionFolder": { "message": "Legacy GUI (uses the shared folder after migration)" },
   "definitionSourceHelp": { "message": "Both apps use the shared folder by default. The legacy GUI selection follows the shared folder after the GUI completes migration." },
@@ -3259,7 +3255,7 @@
     "message": "Install official 64-bit ClamAV under Program Files and python.org Python 3.13–3.15 (64-bit) in the default per-user location. Use clamav-gui to update shared definitions. For standalone use, run the PowerShell commands below."
   },
   "directWindowsDefinitions": {
-    "message": "Windows waits for updated definitions after three days and automatically resumes scanning."
+    "message": "After FreshClam finishes, choose Check connection again. Update the definitions regularly. Scanning continues with older definitions and Settings shows a warning after three days."
   },
   "locateFull": {
     "message": "There is no room for a separate result. Remove unneeded history first."
