@@ -58,6 +58,7 @@ export class IncomingQueue {
           record.bulkRetryId || !record.locator?.accountId || this.entries.has(record.key)) continue;
       batch.push({ key: record.key, createdAt: Number.isFinite(Date.parse(record.createdAt)) ?
         record.createdAt : new Date().toISOString(), locator: record.locator,
+        ...(record.receivedAccountId ? {receivedAccountId:record.receivedAccountId, receiptGeneration:record.receiptGeneration} : {}),
         sequence: ++this.sequence, messageId: record.messageId ?? null, session: record.session ?? null,
         ...(record.quarantineIntent ? {quarantineIntent: record.quarantineIntent} : {}),
         ...(record.quarantineCheckPending ? {quarantineCheckPending: true} : {}) });
@@ -111,6 +112,11 @@ export class IncomingQueue {
 
   async relocate(entry, messageId, locator) {
     const updated = { ...entry, messageId, locator };
+    if (locator.accountId !== entry.locator.accountId) {
+      updated.receivedAccountId ??= entry.locator.accountId;
+      delete updated.quarantineIntent;
+      delete updated.quarantineCheckPending;
+    }
     await this.storage.set({ [PREFIX + entry.key]: updated });
     this.removeIndex(entry);
     this.remember(updated);

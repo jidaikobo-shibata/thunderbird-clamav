@@ -14,7 +14,7 @@ import { t } from "./i18n.mjs";
 import { toolbarNotice } from "./installation.mjs";
 import {
   MAX_TRANSFER_BYTES, SCAN_INPUT_TIMEOUT_MS, REVIEW_FINGERPRINT_TIMEOUT_MS, DEFAULTS, LABELS, NativeClient, accountOf, locator, sameEnvelope,
-  validateSettings, messagePages, sha256, encryptedZipOnly, needsAttention, pausedAutomatic, normalizeAutomaticSettings
+  validateSettings, messagePages, sha256, encryptedZipOnly, needsAttention, receiptAccount, pausedAutomatic, normalizeAutomaticSettings
 } from "./core.mjs";
 import { canDelete, canForget, canRetry } from "./results.mjs";
 import { FolderScan, FOLDER_STATES, realFolder, checkpointHint, refreshScanFolders } from "./folder-scan.mjs";
@@ -318,7 +318,7 @@ async function carryReviewFingerprint(record, expectedFingerprint) {
 function excludePausedAutomatic(candidates = [...records, ...(overflowPending ? [overflowPending] : [])]) {
   for (const record of candidates) {
     const expired = record.receiptGeneration !== undefined &&
-      record.receiptGeneration !== (settings.receiptGenerations?.[record.locator.accountId] || null);
+      record.receiptGeneration !== (settings.receiptGenerations?.[receiptAccount(record)] || null);
     if (!pausedAutomatic(record, settings) && !(expired && record.source === "automatic" && record.status === "queued")) continue;
     const previousDetail = record.detail;
     record.status = "incomplete";
@@ -608,7 +608,10 @@ function changeSettings(input, expectedSettings) {
         if (!running) scanConnection.discard();
       }
       settings = next;
-      if (removed.length) reconcileIncoming = true;
+      if (removed.length) {
+        reconcileIncoming = true;
+        localEvents.clear();
+      }
       excludePausedAutomatic();
       if (!settings.enabled && !running) scanConnection.discard();
     });
@@ -827,14 +830,29 @@ async function rawBytes(messageId, maxBytes = MAX_TRANSFER_BYTES, check = () => 
   return new Uint8Array(buffer);
 }
 
-async function envelopeCandidates(record, check = () => {}) {
+async function localAccountIds() {
+  return new Set((await api.accounts.list(false)).filter(account => account.type === "none").map(account => account.id));
+}
+
+function localScanTarget(message) {
+  return !message.external && realFolder(message.folder) && !isDraftFolder(message.folder);
+}
+
+async function envelopeCandidates(record, check = () => {}, includeLocal = false) {
   const candidates = [];
   if (!record.locator.headerMessageId) return candidates;
   check();
   const first = await api.messages.query({ headerMessageId: record.locator.headerMessageId });
   check();
+  let local;
   for await (const message of messagePages(api.messages, first, check)) {
     if (sameEnvelope(message, record.locator)) candidates.push(message);
+    else if (includeLocal && localScanTarget(message) &&
+        sameEnvelope(message, {...record.locator, accountId:accountOf(message)})) {
+      local ??= await localAccountIds();
+      check();
+      if (local.has(accountOf(message))) candidates.push(message);
+    }
     if (candidates.length > 20) throw Object.assign(new Error(t("mail035", "同じ識別情報のメールが多いため、対象を特定できません。")), {unscannedReason:"ambiguousMessage"});
   }
   return candidates;
@@ -905,7 +923,7 @@ async function locateHistory(key, messageId, expectedPosition, bulk = false) {
 
 function receiptDifferences(record, message) {
   const differences = [];
-  if (record.locator.folder?.path !== message.folder?.path) differences.push("folder");
+  if (record.locator.accountId !== accountOf(message) || record.locator.folder?.path !== message.folder?.path) differences.push("folder");
   if (record.locator.size && message.size && record.locator.size !== message.size) differences.push("size");
   if (record.session === session && record.messageId !== message.id) differences.push("id");
   return differences;
@@ -949,7 +967,7 @@ async function resolveRecord(record, check = () => {}, beforeRead, read = rawByt
   if (!record.locator.headerMessageId) {
     throw unresolved("missingIdentifier", t("mail034", "対象を再特定できません。Thunderbirdで選択して再検査してください。"));
   }
-  const candidates = await envelopeCandidates(record, check);
+  const candidates = await envelopeCandidates(record, check, scanning && record.source === "automatic" && !record.sha256 && !record.lastResult);
   const matches = [];
   for (const candidate of candidates) {
     if (!record.sha256 || await sha256(await read(candidate.id, MAX_TRANSFER_BYTES, check, beforeRead)) === record.sha256) {
@@ -990,7 +1008,7 @@ function recoverMovedInput(record, expectedPosition) {
   const work = async () => {
     if (!records.includes(record) || deleting.has(record.key) || !canRecoverMovedInput(record) ||
         position({ id: record.messageId, folder: record.locator.folder }) !== expectedPosition ||
-        maintenanceActive() || helperRemoved || !settings.enabled || !settings.accountIds.includes(record.locator.accountId)) return;
+        maintenanceActive() || helperRemoved || !settings.enabled || !settings.accountIds.includes(receiptAccount(record))) return;
     const duplicates = records.filter(other => other !== record && other.session === session && other.messageId === record.messageId &&
       JSON.stringify(other.locator) === JSON.stringify(record.locator));
     const duplicate = duplicates.length === 1 ? duplicates[0] : null;
@@ -1030,7 +1048,7 @@ async function readReceiptCandidate(record, error, maxBytes, check, beforeRead) 
     }
     check();
     if (current.headersOnly) throw new Error(t("mail043", "ヘッダーのみ取得されたメールです。本文をダウンロードして再検査してください。"));
-    if (position(current) !== expectedPosition || !sameEnvelope(current, record.locator) ||
+    if (position(current) !== expectedPosition || !sameEnvelope(current, {...record.locator, accountId:accountOf(candidate)}) ||
         (expectedSize && current.size && expectedSize !== current.size))
       throw new Error(t("candidateChanged", "読み取り中に候補が移動または変更されました。"));
   };
@@ -1045,6 +1063,7 @@ async function readReceiptCandidate(record, error, maxBytes, check, beforeRead) 
   await verifyPosition();
   check();
   // Publish the target and its digest together, only after reading that target.
+  if (accountOf(candidate) !== record.locator.accountId) record.receivedAccountId ??= record.locator.accountId;
   record.candidateOrigin = origin;
   delete record.candidateAttempt;
   record.quarantineIntent = null;
@@ -1139,7 +1158,7 @@ function quarantineHistory() {
 }
 function pendingQuarantineCheck(record) {
   return record?.quarantineCheckPending === true && record.source === "automatic" && record.status === "queued" &&
-    !deleting.has(record.key) && settings.enabled && settings.accountIds.includes(record.locator.accountId);
+    !deleting.has(record.key) && settings.enabled && settings.accountIds.includes(receiptAccount(record));
 }
 
 // The queued locator is durable before body I/O. Only this independent worker
@@ -1189,7 +1208,7 @@ async function checkQuarantineReceipts() {
             await persistState(records.filter(item => item !== record), overflowPending === record ? null : overflowPending);
             // Settings writes have their own queue and may finish during ours.
             // Keep the excluded receipt if its account was disabled meanwhile.
-            if (!settings.enabled || !settings.accountIds.includes(record.locator.accountId)) {
+            if (!settings.enabled || !settings.accountIds.includes(receiptAccount(record))) {
               excludePausedAutomatic();
               await persistState();
             } else {
@@ -1238,7 +1257,7 @@ async function checkQuarantineReceipts() {
 
 // Admission shares the same commit gate as retries and history changes.
 // Overflow waits happen outside the gate so the scanner can free its slot.
-function stageMessage(message, source, recovery = null) {
+function stageMessage(message, source, recovery = null, receivedFolder = null) {
   const work = async () => {
     if (recovery) {
       message = await api.messages.get(message.id);
@@ -1246,10 +1265,23 @@ function stageMessage(message, source, recovery = null) {
       if (position(message) !== recovery.position || !sameEnvelope(message, recovery.record.locator))
         throw new Error(t("mail080", "検査結果が変わりました。操作をやり直してください。"));
     }
+    let receivedAccountId = accountOf(message);
     let quarantineCheckPending = false;
     if (source === "automatic") {
-      if (isDraftFolder(message.folder)) return {};
-      if (!settings.enabled || !settings.accountIds.includes(accountOf(message))) return {};
+      if (!settings.enabled || isDraftFolder(message.folder)) return {};
+      const event = recentLocalEvent(message);
+      if (event?.origin) {
+        receivedAccountId = event.origin;
+        message = event.target || message;
+      } else if (!settings.accountIds.includes(receivedAccountId)) {
+        if (!localScanTarget(message) || !(await localAccountIds()).has(receivedAccountId)) return {};
+        if (!settings.accountIds.includes(receivedFolder?.accountId)) {
+          rememberLocalEvent(message, {arrival:true});
+          return {};
+        }
+        receivedAccountId = receivedFolder.accountId;
+      }
+      if (!settings.enabled || !settings.accountIds.includes(receivedAccountId)) return {};
       const candidates = quarantineCandidates(message, quarantineHistory());
       if (candidates.some(record => record.session === session && record.messageId === message.id)) return {};
       quarantineCheckPending = candidates.length > 0;
@@ -1265,18 +1297,18 @@ function stageMessage(message, source, recovery = null) {
     if (existing && (existing === overflowPending || deleting.has(existing.key) || ["deleted", "queued", "scanning"].includes(existing.status))) return {};
     if (source === "automatic") {
       const accountId = accountOf(message);
-      const config = settings.quarantine?.[accountId];
-      const receiptGeneration = settings.receiptGenerations?.[accountId] || null;
+      const config = receivedAccountId === accountId && settings.quarantine?.[accountId];
+      const receiptGeneration = settings.receiptGenerations?.[receivedAccountId] || null;
       await incomingQueue.accept({
         key: crypto.randomUUID(), createdAt: new Date().toISOString(),
         messageId: message.id, session, locator: locator(message),
-        receiptGeneration,
+        receiptGeneration, ...(receivedAccountId !== accountId ? {receivedAccountId} : {}),
         ...(quarantineCheckPending ? { quarantineCheckPending: true } : {}),
         ...(config?.auto ? { quarantineIntent: {
           folderId: config.folderId, path: config.path, activation: config.activation
         } } : {})
       });
-      if (receiptGeneration !== (settings.receiptGenerations?.[accountId] || null)) reconcileIncoming = true;
+      if (receiptGeneration !== (settings.receiptGenerations?.[receivedAccountId] || null)) reconcileIncoming = true;
       for (const receipt of pendingReceipts) {
         if (receipt.current?.id === message.id) receipt.current = null;
       }
@@ -1399,7 +1431,7 @@ function enqueueReceipt(receipt) {
         if (!message.external && message.folder) {
           automaticReceipts++;
           try {
-            await stageMessage(message, "automatic");
+            await stageMessage(message, "automatic", null, receipt.folder);
             void drain().catch(report);
           } finally { automaticReceipts--; wakeOverflow(); }
         }
@@ -1491,8 +1523,8 @@ function promoteIncoming(beforeSequence = Infinity) {
       if (entry.sequence >= beforeSequence) break;
       const slot = slots.get(entry.key);
       if (!slot) {
-        if (!automaticIdle.canStart(settings) && settings.accountIds.includes(entry.locator.accountId) &&
-            (entry.receiptGeneration || null) === (settings.receiptGenerations?.[entry.locator.accountId] || null)) continue;
+        if (!automaticIdle.canStart(settings) && settings.accountIds.includes(receiptAccount(entry)) &&
+            (entry.receiptGeneration || null) === (settings.receiptGenerations?.[receiptAccount(entry)] || null)) continue;
         next = entry; break;
       }
       if (!["queued", "scanning"].includes(slot.status)) {
@@ -1526,8 +1558,8 @@ function canFindCopies(record) {
   return record.source === "automatic" && record.status === "incomplete" &&
     record.unscannedReason === "ambiguousMessage" && !record.copyLookupDone &&
     !record.candidateScan && !record.review && !record.sha256 && !record.lastResult &&
-    !record.lastAttempt && !deleting.has(record.key) && settings.accountIds.includes(record.locator.accountId) &&
-    (record.receiptGeneration || null) === (settings.receiptGenerations?.[record.locator.accountId] || null);
+    !record.lastAttempt && !deleting.has(record.key) && settings.accountIds.includes(receiptAccount(record)) &&
+    (record.receiptGeneration || null) === (settings.receiptGenerations?.[receiptAccount(record)] || null);
 }
 
 async function scanCopies(record, expected = null) {
@@ -1537,14 +1569,14 @@ async function scanCopies(record, expected = null) {
   const limit = automatic ? 3 : 20;
   const previousChecks = record.candidateChecks;
   const candidates = await quarantineDeadline(async check => {
-    const found = await envelopeCandidates(record, check);
+    const found = await envelopeCandidates(record, check, automatic);
     if (!automatic && (found.length !== expected.length || !found.every(item => expected.includes(position(item))))) throw changed();
     if (found.length <= limit) {
       for (const item of found) {
         if (item.external || !realFolder(item.folder) || automatic && isDraftFolder(item.folder)) throw changed();
         const current = await api.messages.get(item.id);
         check();
-        if (!sameEnvelope(current, record.locator) || position(current) !== position(item)) throw changed();
+        if (!sameEnvelope(current, {...record.locator, accountId:accountOf(item)}) || position(current) !== position(item)) throw changed();
       }
     }
     return found;
@@ -1562,7 +1594,8 @@ async function scanCopies(record, expected = null) {
           sameEnvelope(candidate, item.locator) && item.locator.folder?.path === candidate.folder.path);
         const child = existing || {key:crypto.randomUUID(), createdAt:new Date().toISOString(),
           updatedAt:new Date().toISOString(), source:automatic ? "automatic" : "manual",
-          receiptGeneration:settings.receiptGenerations?.[record.locator.accountId] || null,
+          receiptGeneration:settings.receiptGenerations?.[receiptAccount(record)] || null,
+          ...(automatic ? {receivedAccountId:receiptAccount(record)} : {}),
           candidateScan:true, copyCandidate:true, session, messageId:candidate.id, locator:locator(candidate),
           status:"queued", attempts:0, nextRetry:null, signatures:[], sha256:null,
           detail:t("mail038", "検査を待っています。")};
@@ -1597,8 +1630,8 @@ function legacyCandidatePending(item) {
   return item.source === "automatic" && item.status === "incomplete" && item.unscannedReason === "unverifiedLocation" &&
     !item.sha256 && !item.review && !item.reviewBeforeScan && !item.quarantine && !item.lastResult && !item.lastAttempt &&
     !item.candidateScanKey && !item.retryLegacyCandidate && !item.candidateOrigin && !item.candidateAttempt &&
-    !deleting.has(item.key) && settings.enabled && settings.accountIds.includes(item.locator.accountId) &&
-    (item.receiptGeneration || null) === (settings.receiptGenerations?.[item.locator.accountId] || null);
+    !deleting.has(item.key) && settings.enabled && settings.accountIds.includes(receiptAccount(item)) &&
+    (item.receiptGeneration || null) === (settings.receiptGenerations?.[receiptAccount(item)] || null);
 }
 
 async function drain() {
@@ -1623,14 +1656,14 @@ async function drain() {
       if (idle && settings.enabled) {
         for (const item of overflowPending ? [...records, overflowPending] : records) {
           if (item.status !== "queued" || item.source !== "automatic" || item.quarantineCheckPending || item.nextRetry > Date.now() ||
-              deleting.has(item.key) || !settings.accountIds.includes(item.locator.accountId)) continue;
+              deleting.has(item.key) || !settings.accountIds.includes(receiptAccount(item))) continue;
           const order = incomingQueue.entries.get(item.key)?.sequence ?? 0;
           if (order < earliest) { record = item; earliest = order; }
         }
       }
       const oldestReceipt = incomingQueue.entries.values().next().value;
       if (oldestReceipt && oldestReceipt.sequence < earliest &&
-          (idle || reconcileIncoming || !settings.accountIds.includes(oldestReceipt.locator.accountId)) &&
+          (idle || reconcileIncoming || !settings.accountIds.includes(receiptAccount(oldestReceipt))) &&
           await promoteIncoming(earliest)) {
         void checkQuarantineReceipts().catch(report);
         continue;
@@ -1981,8 +2014,8 @@ api.messages.onNewMailReceived.addListener((folder, list) => {
     if (list.id && api.messages.abortList) void api.messages.abortList(list.id).catch(() => {});
     return;
   }
-  return ready.then(() => {
-    if (!settings.enabled || folder.accountId && !settings.accountIds.includes(folder.accountId)) {
+  return ready.then(async () => {
+    if (!settings.enabled || folder.accountId && !settings.accountIds.includes(folder.accountId) && !(await localAccountIds()).has(folder.accountId)) {
       if (list.id && api.messages.abortList) void api.messages.abortList(list.id).catch(report);
       return;
     }
@@ -2252,6 +2285,11 @@ async function applyMove(oldMessages, newMessages, digests, allowed = null) {
       continue;
     }
     unverifiedMoves.delete(record);
+    if (record.source === "automatic" && accountOf(matches[0]) !== record.locator.accountId) {
+      if (recentLocalEvent(matches[0])?.origin === record.locator.accountId) record.receivedAccountId ??= record.locator.accountId;
+      else delete record.receivedAccountId;
+      record.quarantineIntent = null;
+    }
     refreshQuarantineLocation(record, matches[0]);
     record.session = session;
     moveRevisions.set(record, (moveRevisions.get(record) || 0) + 1);
@@ -2329,6 +2367,19 @@ function pruneMoveIntakes() {
   }
 }
 
+// Correlate header-only new-mail and move notifications in either order.
+const localEvents = new Map();
+function rememberLocalEvent(message, event) {
+  const key = position(message);
+  localEvents.delete(key);
+  localEvents.set(key, {...event, locator:locator(message), expires:Date.now() + 60000});
+  if (localEvents.size > 2000) localEvents.delete(localEvents.keys().next().value);
+}
+function recentLocalEvent(message) {
+  const event = localEvents.get(position(message));
+  return event?.expires > Date.now() && sameEnvelope(message, event.locator) ? event : null;
+}
+
 async function scheduleMove(oldMessages, newMessages, allowed = null) {
   const destinations = new Map();
   for (const message of newMessages) {
@@ -2336,7 +2387,9 @@ async function scheduleMove(oldMessages, newMessages, allowed = null) {
     if (!destinations.has(key)) destinations.set(key, []);
     destinations.get(key).push(message);
   }
-  if (!allowed && incomingQueue.entries.size) {
+  if (!allowed && (incomingQueue.entries.size || settings.enabled)) {
+    let local;
+    const admit = [];
     const sourceCounts = new Map();
     for (const old of oldMessages) {
       const key = moveEnvelope(old);
@@ -2345,12 +2398,24 @@ async function scheduleMove(oldMessages, newMessages, allowed = null) {
     const relocate = async () => {
       for (const old of oldMessages) {
         const entry = incomingQueue.find(session, old.id);
-        if (!entry || position(old) !== position({ id: entry.messageId, folder: entry.locator.folder }) ||
-            !sameEnvelope(old, entry.locator)) continue;
         const key = moveEnvelope(old);
         const targets = destinations.get(key);
         if (sourceCounts.get(key) !== 1 || targets?.length !== 1) continue;
         const target = targets[0];
+        const crossAccount = accountOf(target) !== accountOf(old);
+        if (crossAccount) {
+          if (!settings.enabled || !settings.accountIds.includes(accountOf(old)) || !localScanTarget(target) || isDraftFolder(old.folder)) continue;
+          local ??= await localAccountIds();
+          if (!local.has(accountOf(target))) continue;
+          const newArrival = recentLocalEvent(target)?.arrival;
+          const origin = accountOf(old);
+          rememberLocalEvent(target, {origin});
+          rememberLocalEvent(old, {origin, target});
+          if ((old.new || target.new || newArrival) && !entry && overflowPending?.messageId !== old.id &&
+              !records.some(record => record.session === session && record.messageId === old.id)) admit.push([target, old.folder]);
+        }
+        if (!entry || position(old) !== position({ id: entry.messageId, folder: entry.locator.folder }) ||
+            !sameEnvelope(old, entry.locator)) continue;
         const targetReceipt = incomingQueue.find(session, target.id);
         if (targetReceipt && targetReceipt !== entry && !entry.ambiguousAfterRestart && !targetReceipt.ambiguousAfterRestart &&
             !target.external && realFolder(target.folder) && sameEnvelope(target, entry.locator) &&
@@ -2371,9 +2436,9 @@ async function scheduleMove(oldMessages, newMessages, allowed = null) {
           // The independent receipt survives until equivalent bytes are proven.
           await stageIncomingCandidate(targetReceipt);
         }
-        if (target.external || !realFolder(target.folder) || !sameEnvelope(target, entry.locator) ||
-            (target.size && entry.locator.size && target.size !== entry.locator.size) ||
-            incomingQueue.find(session, target.id)) continue;
+        if (target.external || !realFolder(target.folder) || !sameEnvelope(target, {...entry.locator, accountId:accountOf(target)}) ||
+            (!crossAccount && target.size && entry.locator.size && target.size !== entry.locator.size) ||
+            (targetReceipt && targetReceipt !== entry)) continue;
         const location = locator(target);
         await incomingQueue.relocate(entry, target.id, location);
 
@@ -2381,6 +2446,7 @@ async function scheduleMove(oldMessages, newMessages, allowed = null) {
     };
     recordChanges = recordChanges.catch(() => {}).then(relocate);
     await recordChanges;
+    for (const [target, folder] of admit) await enqueue({messages:[target]}, "automatic", folder);
   }
   const currentById = new Map();
   for (const record of [...records, ...(overflowPending ? [overflowPending] : [])]) {
@@ -2506,9 +2572,9 @@ api.runtime.onMessage.addListener(async (request, sender) => {
         return { ok: true, directMigrationBackup, settings, records, waitingCount: waiting.size, incomingCount: incomingQueue.entries.size, oldestIncoming: incomingQueue.entries.values().next().value?.createdAt || null, overflowPending, overflowReport, issue, receiptRecovery, lastHealth, lastScan, resultsRequest, resultsFilter, setupRequest, installation, helperRemoved, maintenance: maintenanceActive(), batch: batchProgress, folderRequest,
           idleState: automaticIdle.waitingState,
           idleWaiting: !automaticIdle.canStart(settings) && settings.enabled &&
-            ([...incomingQueue.entries.values()].some(entry => waiting.has(entry.key) && settings.accountIds.includes(entry.locator.accountId) &&
-              (entry.receiptGeneration || null) === (settings.receiptGenerations?.[entry.locator.accountId] || null)) ||
-              slots.some(record => legacyCandidatePending(record) || record.source === "automatic" && record.status === "queued" && settings.accountIds.includes(record.locator.accountId))),
+            ([...incomingQueue.entries.values()].some(entry => waiting.has(entry.key) && settings.accountIds.includes(receiptAccount(entry)) &&
+              (entry.receiptGeneration || null) === (settings.receiptGenerations?.[receiptAccount(entry)] || null)) ||
+              slots.some(record => legacyCandidatePending(record) || record.source === "automatic" && record.status === "queued" && settings.accountIds.includes(receiptAccount(record)))),
           resultActionsBusy: Boolean(running || folderScan.active || deleting.size),
           folderJob: folderScan.snapshot(), accounts: (await api.accounts.list())
           .filter(account => ["imap", "pop3", "none"].includes(account.type))
@@ -2913,7 +2979,7 @@ setInterval(() => {
     void recoverReceipts().catch(report);
     for (const record of records) {
       if (!deleting.has(record.key) && scanFailed(record) && record.nextRetry && record.nextRetry <= Date.now() &&
-          (record.source === "manual" || (settings.enabled && settings.accountIds.includes(record.locator.accountId)))) {
+          (record.source === "manual" || (settings.enabled && settings.accountIds.includes(receiptAccount(record))))) {
         record.status = "queued";
         record.nextRetry = null;
       }

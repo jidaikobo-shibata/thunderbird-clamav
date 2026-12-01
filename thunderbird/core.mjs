@@ -28,8 +28,9 @@ export const LABELS = Object.freeze({
   detected: t("mail087", "脅威候補を検出"), incomplete: t("mail088", "一部または全部が未検査"), error: t("mail089", "検査失敗"),
   advisory: t("scanAdvisory", "注意情報"), deleted: t("mail090", "完全削除済み")
 });
+export const receiptAccount = record => record.receivedAccountId || record.locator.accountId;
 export const pausedAutomatic = (record, settings) => record.source === "automatic" && record.status === "queued" &&
-  (!settings.enabled || !settings.accountIds.includes(record.locator.accountId));
+  (!settings.enabled || !settings.accountIds.includes(receiptAccount(record)));
 export const encryptedZipOnly = record => record.status === "incomplete" && !record.lastAttempt &&
   !record.unscannedReason && !record.advisories?.length && record.signatures?.length > 0 &&
   record.signatures.every(signature => signature === "Heuristics.Encrypted.Zip");

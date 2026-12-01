@@ -5137,3 +5137,47 @@ test("a queued candidate resumes in its selected folder after restart", async ()
   assert.equal(result.records[1].status,"clean");
   assert.equal((await h.send("prepareDelete",{key:origin.key})).ok,false);
 });
+
+for (const order of ["source-first", "destination-first", "move-first", "move-only", "source-folder", "no-move"]) {
+  test("incoming filter move into unmonitored Local Folders: " + order, async () => {
+    const original = mail(23101);
+    const target = {...original, id:23102, folder:{id:"filed", accountId:"local", path:"/Filed"}};
+    const idle = idleFixture();
+    const h = await harness({direct:true, mails:[target], configureIdle:idle.api,
+      saved:{settings:{enabled:true, accountIds:["one"], idleAutomatic:true, notifications:false}}});
+    h.api.accounts.list = async () => [{id:"one",type:"imap"}, {id:"local",type:"none"}];
+    const receive = (folder, message) => h.events.newMail.listeners[0](folder, {messages:[message]});
+    const move = () => h.events.moved.listeners[0]({messages:[original]}, {messages:[target]});
+    switch (order) {
+      case "source-first": await receive(original.folder, original); await move(); break;
+      case "destination-first": await receive(target.folder, target); await move(); break;
+      case "move-first": await move(); await receive(target.folder, target); break;
+      case "move-only": original.new = true; await move(); break;
+      case "source-folder": await receive(original.folder, target); break;
+      case "no-move": await receive(original.folder, original); break;
+    }
+    assert.deepEqual(h.rawReads, []);
+    assert.equal((await h.send("state")).incomingCount, 1);
+    idle.change("idle");
+    const state = await settle(h, s => !s.incomingCount && s.records[0]?.status === "clean");
+    assert.equal(state.records.length, 1);
+    assert.equal(state.records[0].receivedAccountId, "one");
+    assert.equal(state.records[0].locator.accountId, "local");
+    assert.deepEqual(h.rawReads, [target.id]);
+  });
+}
+
+test("unrelated local arrivals and moves into another IMAP account do not authorize scans", async () => {
+  const original = {...mail(23201),new:true};
+  const unrelated = {...original,id:23202,folder:{accountId:"local",path:"/Filed"}};
+  const other = {...original,id:23203,folder:{accountId:"two",path:"/Filed"}};
+  const h = await harness({direct:true,mails:[unrelated,other],
+    saved:{settings:{enabled:true,accountIds:["one"],notifications:false}}});
+  h.api.accounts.list = async () => [{id:"one",type:"imap"},{id:"two",type:"imap"},{id:"local",type:"none"}];
+  await h.events.newMail.listeners[0](unrelated.folder,{messages:[unrelated]});
+  await h.events.moved.listeners[0]({messages:[original]},{messages:[other]});
+  const state = await h.send("state");
+  assert.equal(state.incomingCount,0);
+  assert.equal(state.records.length,0);
+  assert.deepEqual(h.rawReads,[]);
+});
