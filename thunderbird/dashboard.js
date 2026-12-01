@@ -11,7 +11,7 @@ import { createFolderIndex, folderLabel } from "./folder-labels.mjs";
 import { t, uiLanguage, localizeDocument, localizeDetail } from "./i18n.mjs";
 import { installationUI, helperNotice } from "./installation.mjs";
 import { LABELS, encryptedZipOnly, needsAttention, normalizeAutomaticSettings } from "./core.mjs";
-import { selectable, canDelete, canRetry, canForget, filterRecords, resultPage } from "./results.mjs";
+import { selectable, canDelete, canRetry, canForget, filterRecords, resultPage, receiptResultLabel } from "./results.mjs";
 import { FOLDER_STATES } from "./folder-scan.mjs";
 
 localizeDocument();
@@ -365,7 +365,7 @@ function confirmDeletion(targets, history = false, preparedInDialog = false) {
     subject.textContent = target.subject;
     const detail = item.appendChild(document.createElement("div"));
     const account = latest.accounts.find(account => account.id === target.accountId)?.name || target.accountId;
-    detail.textContent = [target.author, account, target.folderInfo ? folderLabel(target.folderInfo, folderNames, target.accountId) : target.folder, target.isCandidate ? t("autoCandidateState", "候補：$1", [LABELS[target.status]]) : LABELS[target.status], target.signatures.join(" / ")].filter(Boolean).join(t("listSeparator", " ／ "));
+    detail.textContent = [target.author, account, target.folderInfo ? folderLabel(target.folderInfo, folderNames, target.accountId) : target.folder, receiptResultLabel(LABELS[target.status], target.receiptDifferences), target.signatures.join(" / ")].filter(Boolean).join(t("listSeparator", " ／ "));
     $("delete-targets").append(item);
   }
   $("delete-ack").checked = false;
@@ -703,7 +703,7 @@ function resultStateLabel(record) {
     if (record.candidateChecks?.length) return t("candidateChecks", "現存する候補の検査");
     if (record.unscannedReason === "ambiguousMessage") return t("candidateAmbiguous", "元のメールを区別できません");
   }
-  return record.candidateOrigin || record.candidateAttempt ? t("autoCandidateState", "候補：$1", [label]) : label;
+  return receiptResultLabel(label, (record.candidateOrigin || record.candidateAttempt)?.differences);
 }
 
 function renderRecords() {

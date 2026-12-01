@@ -2,8 +2,14 @@ import { scanHistoryDescription, scanFailed } from "./scan-history.mjs";
 import { advisoryDescription } from "./scan-policy.mjs";
 import { isReviewed } from "./review.mjs";
 import { createFolderIndex, folderLabel } from "./folder-labels.mjs";
-import { localizeDetail } from "./i18n.mjs";
+import { localizeDetail, t } from "./i18n.mjs";
 import { needsAttention } from "./core.mjs";
+
+export function receiptResultLabel(label, differences) {
+  if (!differences) return label;
+  return differences.includes("folder") ? t("movedReceiptState", "移動先：$1", [label]) :
+    t("autoCandidateState", "再照合：$1", [label]);
+}
 
 export const canRetry = record => ["clean", "detected", "incomplete", "error", "advisory"].includes(record.status);
 export const canDelete = canRetry;

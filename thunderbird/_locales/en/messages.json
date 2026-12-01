@@ -3434,8 +3434,16 @@
   "findBack": {
     "message": "Return to Needs attention"
   },
+  "movedReceiptState": {
+    "message": "At destination: $ARG1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
   "autoCandidateState": {
-    "message": "Candidate: $ARG1$",
+    "message": "Re-identified: $ARG1$",
     "placeholders": {
       "arg1": {
         "content": "$1"

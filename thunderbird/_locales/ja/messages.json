@@ -3434,8 +3434,16 @@
   "findBack": {
     "message": "「確認が必要」に戻る"
   },
+  "movedReceiptState": {
+    "message": "移動先：$ARG1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
   "autoCandidateState": {
-    "message": "候補：$ARG1$",
+    "message": "再照合：$ARG1$",
     "placeholders": {
       "arg1": {
         "content": "$1"

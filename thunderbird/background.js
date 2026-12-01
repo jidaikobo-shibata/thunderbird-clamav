@@ -16,7 +16,7 @@ import {
   MAX_TRANSFER_BYTES, SCAN_INPUT_TIMEOUT_MS, REVIEW_FINGERPRINT_TIMEOUT_MS, DEFAULTS, LABELS, NativeClient, accountOf, locator, sameEnvelope,
   validateSettings, messagePages, sha256, encryptedZipOnly, needsAttention, receiptAccount, pausedAutomatic, normalizeAutomaticSettings
 } from "./core.mjs";
-import { canDelete, canForget, canRetry } from "./results.mjs";
+import { canDelete, canForget, canRetry, receiptResultLabel } from "./results.mjs";
 import { FolderScan, FOLDER_STATES, realFolder, checkpointHint, refreshScanFolders } from "./folder-scan.mjs";
 
 const api = messenger;
@@ -500,7 +500,7 @@ async function prepareBatch(keys, preparationId = crypto.randomUUID(), recover =
       tickets.push({ key, hash, fingerprint, position: place });
       targets.push({ key, author: message.author || t("mail021", "差出人なし"), subject: message.subject || t("mail022", "件名なし"),
         accountId: message.folder.accountId, folder: message.folder.name || message.folder.path || "", folderInfo: message.folder,
-        status: record.status, isCandidate:Boolean(record.candidateOrigin), signatures: record.signatures || [] });
+        status: record.status, isCandidate:Boolean(record.candidateOrigin), receiptDifferences:record.candidateOrigin?.differences, signatures: record.signatures || [] });
       progress.completed++;
       if (progress.completed % 25 === 0) await yieldBatch();
     }
@@ -771,7 +771,7 @@ function notify(record, coalescedMove = false) {
   const label = LABELS[record.lastAttempt?.status || record.status];
   const options = {
     type: "basic", iconUrl: api.runtime.getURL("icon.svg"),
-    title: t("mail211", "ClamAV メール検査：") + (record.candidateOrigin || record.candidateAttempt ? t("autoCandidateState", "候補：$1", [label]) : label),
+    title: t("mail211", "ClamAV メール検査：") + (receiptResultLabel(label, (record.candidateOrigin || record.candidateAttempt)?.differences)),
     message: t("mail030", "Thunderbirdの検査結果画面で対象メールを確認してください。")
   };
   // Subjects/senders are deliberately omitted. No caller waits for the OS.
@@ -2939,7 +2939,7 @@ api.runtime.onMessage.addListener(async (request, sender) => {
           expires: Date.now() + 60000 });
         return { ok: true, token, author: message.author || t("mail021", "差出人なし"),
           subject: message.subject || t("mail022", "件名なし"), folder: message.folder.name || message.folder.path || "", folderInfo: message.folder,
-          accountId: message.folder.accountId, status: record.status, isCandidate:Boolean(record.candidateOrigin), signatures: record.signatures || [] };
+          accountId: message.folder.accountId, status: record.status, isCandidate:Boolean(record.candidateOrigin), receiptDifferences:record.candidateOrigin?.differences, signatures: record.signatures || [] };
       }
       case "cancelDelete":
         deletionTickets.delete(request.token);

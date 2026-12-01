@@ -1,6 +1,6 @@
 # ClamAV Mail Check
 
-This Thunderbird extension scans messages locally with ClamAV. This branch builds **0.30.2** of the integrated Ubuntu/macOS/Windows scanner. No separately installed helper or Native Messaging registration is required. The published 0.20.0a5 release targets Ubuntu; 0.30.2 has not been published.
+This Thunderbird extension scans messages locally with ClamAV. This branch builds **0.30.3** of the integrated Ubuntu/macOS/Windows scanner. No separately installed helper or Native Messaging registration is required. The published 0.20.0a5 release targets Ubuntu; 0.30.3 has not been published.
 
 The optional encrypted ZIP preference excludes an incomplete scan from attention counts and alerts when its only finding is an encrypted ZIP. It applies to existing history. The ZIP contents remain marked as unscanned.
 
@@ -87,7 +87,7 @@ No additional Python or npm packages are needed:
 python3 -B scripts/build_direct_mail_check.py
 ```
 
-Install the shared `dist/clam-mail-check-direct-0.30.2.xpi` through Thunderbird's Add-ons Manager → gear menu → Install Add-on From File. The Experiment API requires full access to Thunderbird and the computer. Existing confirmations for quarantine and permanent deletion remain.
+Install the shared `dist/clam-mail-check-direct-0.30.3.xpi` through Thunderbird's Add-ons Manager → gear menu → Install Add-on From File. The Experiment API requires full access to Thunderbird and the computer. Existing confirmations for quarantine and permanent deletion remain.
 
 Open Settings and choose Check connection again. Start with a small manual folder scan. Automatic scanning is disabled for a new installation; select accounts only after checking results.
 
