@@ -178,6 +178,15 @@
     </section>
     <section class="connection-status" aria-labelledby="connection-title">
       <h3 id="connection-title" tabindex="-1"><span data-i18n="mail303">ClamAVの状態</span></h3>
+      <details id="windows-permission-details" hidden>
+        <summary data-i18n="windowsAclDetails">アクセス権の詳細</summary>
+        <p data-i18n="windowsAclGuide">対象のファイルまたはフォルダーの「プロパティ → セキュリティ」でアクセス権を確認してください。復旧したら接続を再確認し、「検査結果」で「検査失敗」に絞り込んで再検査してください。</p>
+        <dl>
+          <dt data-i18n="windowsAclPath">対象のパス</dt><dd id="acl-path"></dd>
+          <dt data-i18n="windowsAclPrincipal">権限を持つ相手（SID）</dt><dd id="acl-principal"></dd>
+          <dt data-i18n="windowsAclRights">許可された権限</dt><dd id="acl-rights"></dd>
+        </dl>
+      </details>
       <p id="definition-age-warning" role="status" hidden></p>
       <p id="health-result"><span data-i18n="mail304">接続はまだ確認していません。</span></p>
       <details id="clamav-install-guide">

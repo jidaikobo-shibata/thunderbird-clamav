@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NativeClient, sha256 } from "../thunderbird/core.mjs";
+import { readScannerHealth } from "../thunderbird/scanner-health.mjs";
 import { directPort, permission } from "../thunderbird/direct-transport.mjs";
 
 test("integrated client uses packaged transport and validates the scan policy and digest", async () => {
@@ -74,4 +75,21 @@ test("integrated permissions check the manifest grants without optional permissi
   } };
   assert.equal(await permission(api, ["messagesDelete"]), true);
   assert.deepEqual(calls, [{ permissions: ["messagesDelete"] }]);
+});
+
+test("Windows permission failures survive a disconnected port and health recheck", async () => {
+  const before = globalThis.messenger;
+  const runtime = { getManifest: () => ({ experiment_apis: { clamDirect: {} } }) };
+  const path = "C:\\Synthetic\\Python";
+  globalThis.messenger = { runtime, clamDirect: { open: async () => {
+    throw new Error("CLAM_WINDOWS_ACL|BU|0x1301bf|" + path);
+  } } };
+  try {
+    const client = new NativeClient(runtime);
+    await assert.rejects(client.request("health"), error => Boolean(error.permissionDetails));
+    const health = await readScannerHealth(client, true);
+    assert.equal(health.code, "windows_permissions");
+    assert.deepEqual(health.permissionDetails, { principal: "BU", rights: "0x1301bf", path });
+    assert.ok(!health.detail.includes(path));
+  } finally { globalThis.messenger = before; }
 });

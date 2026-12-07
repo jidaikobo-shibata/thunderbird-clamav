@@ -95,6 +95,8 @@ test("Windows rejects writable scanner paths and accepts only harmless ancestor 
     "O:SYD:(A;;0x40000;;;BU)", "O:SYD:(XA;;FA;;;BU;(condition))"]) {
     assert.throws(() => verify(descriptor, trusted, false));
   }
+  assert.throws(() => verify("O:SYD:(A;;0x1301bf;;;BU)", trusted, false, "C:\\Python"),
+    /CLAM_WINDOWS_ACL\|BU\|0x1301bf\|C:\\Python/);
   const root = "O:SYD:(A;;LC;;;AU)(A;OICIIO;FA;;;AU)(A;;0x1200a9;;;BU)";
   assert.throws(() => verify(root, trusted, false));
   verify(root, trusted, true);

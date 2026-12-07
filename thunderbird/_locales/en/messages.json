@@ -3601,5 +3601,26 @@
   },
   "settingsConflict": {
     "message": "Settings changed in another window. Discard your edits to reload the latest settings."
+  },
+  "windowsAclDetails": {
+    "message": "Permission details"
+  },
+  "windowsAclGuide": {
+    "message": "Check Properties → Security on the file or folder below. After restoring permissions, check the connection again, then filter Scan results by Failed and rescan the messages."
+  },
+  "windowsAclPath": {
+    "message": "Affected path"
+  },
+  "windowsAclPrincipal": {
+    "message": "Permission holder (SID)"
+  },
+  "windowsAclRights": {
+    "message": "Allowed rights"
+  },
+  "windowsAclFailure": {
+    "message": "Windows permissions prevented scanning. Check ClamAV status in Settings."
+  },
+  "windowsAclModify": {
+    "message": "Modify (includes writing and deleting)"
   }
 }

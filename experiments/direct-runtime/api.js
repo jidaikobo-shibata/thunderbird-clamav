@@ -11,7 +11,7 @@ var clamDirect = (() => {
   // SDDL may express file masks using generic or directory-service abbreviations.
   const readRights = /^(FR|FX|GR|GX|RC|CC|SW|WP|LO)*$/;
   const ancestorRights = /^(FR|FX|GR|GX|RC|CC|SW|WP|LO|DC|LC)*$/;
-  function verifyWindowsDescriptor(sddl, trusted, ancestor) {
+  function verifyWindowsDescriptor(sddl, trusted, ancestor, path) {
     const owner = /^O:(.+?)D:/.exec(sddl);
     if (!owner || !trusted.has(owner[1]) || sddl.includes("NO_ACCESS_CONTROL") || /\([^()]*\(/.test(sddl)) throw new Error("Untrusted installation owner or DACL");
     for (const entry of sddl.matchAll(/\(([^()]*)\)/g)) {
@@ -22,7 +22,7 @@ var clamDirect = (() => {
       const allowed = ancestor ? 0x1200af : 0x1200a9;
       const safe = /^0x[0-9a-f]+$/i.test(rights) ? (Number(rights) & ~allowed) === 0 :
         (ancestor ? ancestorRights : readRights).test(rights);
-      if (!safe) throw new Error("Unexpected installation permissions (" + rights + ")");
+      if (!safe) throw new Error("CLAM_WINDOWS_ACL|" + sid + "|" + rights + "|" + path);
     }
   }
   const windows = Services.appinfo.OS === "WINNT";
@@ -91,7 +91,7 @@ var clamDirect = (() => {
               !convert(data, 1, 5, string.address(), null)) throw new Error("Cannot read installation permissions");
           let sddl;
           try { sddl = string.readString(); } finally { free(string); }
-          verifyWindowsDescriptor(sddl, trusted, path !== command && path !== PathUtils.parent(command));
+          verifyWindowsDescriptor(sddl, trusted, path !== command && path !== PathUtils.parent(command), absolute);
         }
       } finally { security.close(); kernel.close(); }
     }
@@ -326,7 +326,7 @@ var clamDirect = (() => {
       this.extension = context.extension;
       const exposed = operation => async (...args) => {
         try { return await operation(...args); }
-        catch (error) { throw new ExtensionUtils.ExtensionError(String(error.message || error).slice(0, 400)); }
+        catch (error) { throw new ExtensionUtils.ExtensionError(String(error.message || error).slice(0, error.message?.startsWith("CLAM_WINDOWS_ACL|") ? 32768 : 400)); }
       };
       return { clamDirect: { open: exposed(() => this.open()), request: exposed((token, data) => this.request(token, data)),
         close: exposed(token => this.close(token)), backup: exposed(snapshot => this.backup(snapshot)) } };

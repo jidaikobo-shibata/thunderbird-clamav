@@ -18,7 +18,7 @@ const installer = process.argv.includes("--direct") ? null : execFileSync("pytho
   "from pathlib import Path; from scripts.build_mail_check import installer_bytes; import sys; sys.stdout.buffer.write(installer_bytes(Path.cwd()))"], {cwd:root});
 const server = createServer(async (request, response) => {
   const name = new URL(request.url, "http://localhost").pathname.slice(1);
-  if (!["find-attention.mjs", "automatic-idle.mjs", "options.html", "options.mjs", "feedback.mjs", "state-storage.mjs", "scan-history.mjs", "direct-transport.mjs", "direct-view.mjs", "dashboard.html", "dashboard.css", "dashboard.js", "review.mjs", "scan-policy.mjs", "quarantine.mjs", "quarantine-ui.mjs", "core.mjs", "results.mjs", "folder-scan.mjs", "folder-labels.mjs", "installation.mjs", "i18n.mjs", "installer.pyz", "icon.svg"].includes(name)) {
+  if (!["scanner-health.mjs", "find-attention.mjs", "automatic-idle.mjs", "options.html", "options.mjs", "feedback.mjs", "state-storage.mjs", "scan-history.mjs", "direct-transport.mjs", "direct-view.mjs", "dashboard.html", "dashboard.css", "dashboard.js", "review.mjs", "scan-policy.mjs", "quarantine.mjs", "quarantine-ui.mjs", "core.mjs", "results.mjs", "folder-scan.mjs", "folder-labels.mjs", "installation.mjs", "i18n.mjs", "installer.pyz", "icon.svg"].includes(name)) {
     response.writeHead(404).end(); return;
   }
   const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".svg": "image/svg+xml", ".pyz": "application/octet-stream" };
@@ -331,6 +331,12 @@ try {
       assert.equal(await evaluate("location.pathname"), "/dashboard.html");
       assert.equal(await evaluate("document.getElementById('settings-save').disabled"),true);
       await until("testState.lastHealth?.status==='ready'");
+      await evaluate("window.goodHealth=testState.lastHealth;testState.lastHealth={status:'error',code:'windows_permissions',checkedAt:new Date().toISOString(),permissionDetails:{path:'Synthetic/Python',principal:'BU',rights:'0x1301bf'}}");
+      await until("!document.getElementById('windows-permission-details').hidden");
+      assert.equal(await evaluate("document.getElementById('acl-path').textContent"), "Synthetic/Python");
+      assert.match(await evaluate("document.getElementById('acl-rights').textContent"), /0x1301bf/);
+      await evaluate("testState.lastHealth=window.goodHealth");
+      await until("document.getElementById('windows-permission-details').hidden");
       await evaluate("testState.lastHealth.definitionTimestamp=Date.now()/1000-4*86400");
       await until("!document.getElementById('definition-age-warning').hidden");
       assert.match(await evaluate("document.getElementById('definition-age-warning').textContent"), /FreshClam/);

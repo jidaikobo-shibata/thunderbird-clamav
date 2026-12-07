@@ -1,3 +1,4 @@
+import { windowsPermissionError } from "./scanner-health.mjs";
 import { directRuntime, directPort } from "./direct-transport.mjs";
 import { scanPolicy } from "./scan-policy.mjs";
 import { isReviewed } from "./review.mjs";
@@ -128,9 +129,16 @@ export class NativeClient {
         request.reject(new Error(t("definitionSourceMismatch", "選択したウイルス定義の参照先を確認できません。")));
       } else request.resolve(message);
     });
-    this.port.onDisconnect.addListener(() => this.close(
-      this.direct ? t("directDisconnected", "内蔵の検査処理との接続が切れました。設定で状態を確認してください。") + (this.port.error?.message ? " " + String(this.port.error.message).slice(0, 300) : "") : t("mail093", "補助プログラムとの接続が切れました。登録状態を確認してください。")
-    ));
+    this.port.onDisconnect.addListener(() => {
+      if (!this.direct) {
+        this.close(t("mail093", "補助プログラムとの接続が切れました。登録状態を確認してください。"));
+        return;
+      }
+      const message = String(this.port.error?.message || "");
+      this.close(windowsPermissionError(message) ||
+        t("directDisconnected", "内蔵の検査処理との接続が切れました。設定で状態を確認してください。") +
+        (message ? " " + message.slice(0, 300) : ""));
+    });
   }
 
   request(op, values = {}, timeout = 15000) {
@@ -141,7 +149,7 @@ export class NativeClient {
   }
 
   sendRequest(op, values, timeout) {
-    if (this.closed) return Promise.reject(new Error(this.direct ? t("directUnavailable", "内蔵の検査処理を開始できません。設定で状態を確認してください。") : t("mail094", "補助プログラムに接続できません。")));
+    if (this.closed) return Promise.reject(this.closeError || new Error(this.direct ? t("directUnavailable", "内蔵の検査処理を開始できません。設定で状態を確認してください。") : t("mail094", "補助プログラムに接続できません。")));
     const id = String(++this.sequence);
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => this.close(this.direct ? t("directUnavailable", "内蔵の検査処理を開始できません。設定で状態を確認してください。") : t("mail095", "補助プログラムの応答がありません。")), timeout);
@@ -156,9 +164,10 @@ export class NativeClient {
   close(reason = t("mail097", "接続を終了しました。")) {
     if (this.closed) return;
     this.closed = true;
+    this.closeError = reason instanceof Error ? reason : new Error(reason);
     for (const request of this.pending.values()) {
       clearTimeout(request.timer);
-      request.reject(new Error(reason));
+      request.reject(this.closeError);
     }
     this.pending.clear();
     this.port.disconnect();

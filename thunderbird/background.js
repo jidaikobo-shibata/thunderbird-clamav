@@ -4,7 +4,7 @@ import { ReceiptBudget } from "./receipt-budget.mjs";
 import { toolbarUpdates } from "./toolbar-updates.mjs";
 import { StateStorage, readStoredState } from "./state-storage.mjs";
 import { ScanConnection } from "./scan-connection.mjs";
-import { readScannerHealth, applyScannerHealth, scannerReady } from "./scanner-health.mjs";
+import { permissionHealth, readScannerHealth, applyScannerHealth, scannerReady } from "./scanner-health.mjs";
 import { rememberResult, finishScanAttempt, retainKnownDetection, scanFailed } from "./scan-history.mjs";
 import { directRuntime } from "./direct-transport.mjs";
 import { scanPolicy, defaultScanPolicy, advisoryNotifies } from "./scan-policy.mjs";
@@ -772,7 +772,7 @@ function notify(record, coalescedMove = false) {
   const options = {
     type: "basic", iconUrl: api.runtime.getURL("icon.svg"),
     title: t("mail211", "ClamAV メール検査：") + (receiptResultLabel(label, (record.candidateOrigin || record.candidateAttempt)?.differences)),
-    message: t("mail030", "Thunderbirdの検査結果画面で対象メールを確認してください。")
+    message: record.permissionFailure && scanFailed(record) ? t("windowsAclFailure", "Windowsのアクセス権のため検査を開始できませんでした。設定の「ClamAVの状態」を確認してください。") : t("mail030", "Thunderbirdの検査結果画面で対象メールを確認してください。")
   };
   // Subjects/senders are deliberately omitted. No caller waits for the OS.
   void (async () => {
@@ -1732,6 +1732,7 @@ async function drain() {
       record.attempts++;
       record.updatedAt = new Date().toISOString();
       await save();
+      delete record.permissionFailure;
       let currentDigest = null, scannerTouched = false;
       try {
         const { bytes, digest } = await prepareScanInput(record, policy.mailMiB * 1024 * 1024);
@@ -1748,6 +1749,10 @@ async function drain() {
           if (!scannerReady(health)) {
             client.close();
             throw new Error(health.detail || t("mail044", "補助プログラムのバージョンが対応していません。"));
+          }
+          if (lastHealth?.code === "windows_permissions" && client.definitionSource === settings.definitionSource) {
+            lastHealth = { ...health, checkedAt: new Date().toISOString() };
+            applyScannerHealth(installation, lastHealth, DIRECT);
           }
           connection.health = health;
           engine = health.engine;
@@ -1778,6 +1783,13 @@ async function drain() {
           record.detail = t("mail038", "検査を待っています。");
           await save();
           continue;
+        }
+        if (error.permissionDetails) {
+          record.permissionFailure = true;
+          if (client?.definitionSource === settings.definitionSource) {
+            lastHealth = permissionHealth(error);
+            applyScannerHealth(installation, lastHealth, DIRECT);
+          }
         }
         currentDigest = error.scanInputDigest || currentDigest;
         if (scannerTouched || client?.closed) {
@@ -2544,7 +2556,15 @@ api.browserAction.onClicked.addListener(() => {
     await openDashboard();
   }).catch(report);
 });
-api.notifications.onClicked.addListener(() => { resultsFilter = null; resultsRequest = crypto.randomUUID(); void openDashboard().catch(report); });
+api.notifications.onClicked.addListener(id => {
+  if (lastHealth?.code === "windows_permissions" && records.some(record => record.key === id && record.permissionFailure)) {
+    setupRequest = crypto.randomUUID();
+  } else {
+    resultsFilter = null;
+    resultsRequest = crypto.randomUUID();
+  }
+  void openDashboard().catch(report);
+});
 api.runtime.onInstalled.addListener(() => { void openDashboard().catch(report); });
 
 api.runtime.onMessage.addListener(async (request, sender) => {

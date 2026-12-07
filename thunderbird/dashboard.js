@@ -1005,6 +1005,12 @@ function renderConnection() {
   setText($("health-result"), health ?
     t("mail153", "最終接続確認：$1 ／ $2。$3 $4", [health.status === "ready" ? t("mail154", "応答あり") : t("mail155", "確認失敗"), new Date(health.checkedAt).toLocaleString(uiLanguage()), health.engine || "", localizeDetail(health)]) :
     t("mail156", "接続はまだ確認していません。「接続を再確認」で確認できます。"));
+  const acl = health?.permissionDetails;
+  $("windows-permission-details").hidden = !acl;
+  setText($("acl-path"), acl?.path || "");
+  setText($("acl-principal"), acl?.principal || "");
+  setText($("acl-rights"), /^0x0*1301bf$/i.test(acl?.rights) ?
+    t("windowsAclModify", "変更（書き込み・削除を含む）") + " (" + acl.rights + ")" : acl?.rights || "");
   const lastScan = latest.lastScan;
   const mostRecent = lastScan?.definitionTimestamp && lastScan.definitionSource === (latest.settings.definitionSource || "addon") &&
     (!health || lastScan.checkedAt > health.checkedAt) ? lastScan : health;
@@ -1020,7 +1026,7 @@ function renderConnection() {
     instructions.textContent = shared ? t("definitionSourceHelp", "clamav-gui で定義を更新してください。") : t("directWindowsInstall", "公式の ClamAV と Python を導入してください。");
   }
   $("connection-title").closest("section").classList.toggle("needs-action", DIRECT ? health?.status === "error" : ["clamav_missing", "clamav_unusable"].includes(health?.code));
-  guide.hidden = health?.status === "ready";
+  guide.hidden = health?.status === "ready" || Boolean(acl);
   if (guide.dataset.code !== (health?.code || "unknown")) {
     guide.dataset.code = health?.code || "unknown";
     guide.open = health?.code === "clamav_missing" || (DIRECT && ["direct_unavailable", "definitions_unavailable", "clamav_unusable"].includes(health?.code));

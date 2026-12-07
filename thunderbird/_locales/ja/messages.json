@@ -3601,5 +3601,26 @@
   },
   "settingsConflict": {
     "message": "別の画面で設定が変更されました。取り消して最新の設定を読み直してください。"
+  },
+  "windowsAclDetails": {
+    "message": "アクセス権の詳細"
+  },
+  "windowsAclGuide": {
+    "message": "対象のファイルまたはフォルダーの「プロパティ → セキュリティ」でアクセス権を確認してください。復旧したら接続を再確認し、「検査結果」で「検査失敗」に絞り込んで再検査してください。"
+  },
+  "windowsAclPath": {
+    "message": "対象のパス"
+  },
+  "windowsAclPrincipal": {
+    "message": "権限を持つ相手（SID）"
+  },
+  "windowsAclRights": {
+    "message": "許可された権限"
+  },
+  "windowsAclFailure": {
+    "message": "Windowsのアクセス権のため検査を開始できませんでした。設定の「ClamAVの状態」を確認してください。"
+  },
+  "windowsAclModify": {
+    "message": "変更（書き込み・削除を含む）"
   }
 }
