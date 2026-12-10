@@ -1,4 +1,6 @@
 {
+  "deleteVerifyTimeout": {"message": "The deletion target could not be verified within 60 seconds. Verification stopped. No mail was deleted."},
+  "deleteWaiting": {"message": "Permanent deletion is in progress. Waiting for Thunderbird to respond."},
   "definitionAgeWarning": {
     "message": "The virus definitions were built more than three days ago ($ARG1$). Scanning continues with these definitions. Check the FreshClam update status.",
     "placeholders": {"arg1": {"content": "$1"}}

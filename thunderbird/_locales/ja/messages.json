@@ -1,4 +1,6 @@
 {
+  "deleteVerifyTimeout": {"message": "60秒以内に削除対象を確認できなかったため、照合を中止しました。メールは削除していません。"},
+  "deleteWaiting": {"message": "完全削除を実行中です。Thunderbirdの応答を待っています。"},
   "definitionAgeWarning": {
     "message": "ウイルス定義の作成から3日を超えています（$ARG1$）。現在の定義で検査を続けます。FreshClamの更新状況を確認してください。",
     "placeholders": {"arg1": {"content": "$1"}}

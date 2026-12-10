@@ -154,7 +154,7 @@ async function action(callback, success) {
     // A failed refresh must not misreport a completed operation as a failure.
     await refresh().catch(reportRefreshError);
     if (result?.warning) await feedback.error({ message, guidance: result.guidance }, context, { warning: true });
-  } catch (error) { await feedback.error(error, context); }
+  } catch (error) { await feedback.error(error, context, {modal: !error.inline}); }
   finally {
     busy = false; updateControls();
     if (document.activeElement === document.body || document.activeElement === context.panel) {
@@ -499,7 +499,7 @@ async function retryTargets(keys, single = false) {
   return t("mail147", "$1件の再検査を受け付けました。", [response.count]);
 }
 
-async function prepareDeleteConfirmation(keys) {
+async function prepareDeleteConfirmation(keys, single = false) {
   const dialog = $("delete-dialog");
   const context = { id: crypto.randomUUID(), total: keys.length, preparing: true, cancelled: false, started: false };
   deletePreparation = context;
@@ -510,23 +510,49 @@ async function prepareDeleteConfirmation(keys) {
   $("delete-targets").replaceChildren(); setText($("delete-count"), "");
   $("delete-ack-label").hidden = true; $("delete-ack").checked = false; $("delete-ack").disabled = true;
   $("delete-confirm").hidden = true; $("delete-confirm").disabled = true;
+  let stopWaiting;
+  const stopped = new Promise(resolve => { stopWaiting = resolve; });
   const closed = () => {
-    if (!context.preparing) return;
+    if (!context.preparing || context.cancelled) return;
     context.cancelled = true;
-    if (context.started) void request("cancelDeletePreparation", { preparationId: context.id }).catch(error => feedback.error(error, feedback.capture()));
+    stopWaiting();
+    if (context.started) void request("cancelDeletePreparation", { preparationId: context.id }).catch(reportRefreshError);
   };
+  async function waitForPreparation(work) {
+    let timer;
+    try {
+      if (single) timer = setTimeout(() => {
+        context.timedOut = true;
+        closed();
+      }, 60000);
+      const value = await Promise.race([work, stopped]);
+      if (context.timedOut) {
+        const error = new Error(t("deleteVerifyTimeout", "60秒以内に削除対象を確認できなかったため、照合を中止しました。メールは削除していません。"));
+        error.inline = true;
+        throw error;
+      }
+      return value;
+    } finally { clearTimeout(timer); }
+  }
   dialog.addEventListener("close", closed);
+  window.addEventListener("pagehide", closed);
   dialog.returnValue = "cancel";
   renderDeletePreparation();
   dialog.showModal(); $("delete-cancel").focus();
   try {
-    await requireDeletePermission();
+    await waitForPreparation(requireDeletePermission());
     if (context.cancelled || !dialog.open) return null;
     context.started = true;
     let prepared;
     try {
       for (;;) {
-        prepared = await request("prepareDeleteBatch", { keys, preparationId: context.id, recover:true });
+        prepared = await waitForPreparation(request("prepareDeleteBatch", { keys, preparationId: context.id, recover:true }).then(value => {
+          if ((context.cancelled || !dialog.open) && value.token) {
+            void request("cancelDeleteBatch", { token: value.token }).catch(reportRefreshError);
+            return null;
+          }
+          return value;
+        }));
         if (context.cancelled || !dialog.open || !prepared.failures?.length) break;
         keys = await recoverTargets(keys, prepared.failures, "delete");
         if (!keys.length) return null;
@@ -536,12 +562,13 @@ async function prepareDeleteConfirmation(keys) {
     }
     catch (error) { error.guidance = t("messageDeleteNotStarted", "メールは削除していません。対象を再検査し、結果を確認してからもう一度お試しください。"); throw error; }
     if (context.cancelled || !dialog.open || prepared.cancelled) {
-      if (prepared.token) await request("cancelDeleteBatch", { token: prepared.token });
+      if (prepared?.token) await request("cancelDeleteBatch", { token: prepared.token });
       return null;
     }
     context.preparing = false;
     return prepared;
   } finally {
+    window.removeEventListener("pagehide", closed);
     dialog.removeEventListener("close", closed);
     if (context.preparing && dialog.open) dialog.close("cancel");
     if (deletePreparation === context) deletePreparation = null;
@@ -556,21 +583,16 @@ async function requireDeletePermission() {
 }
 
 async function deleteOne(key) {
-  await requireDeletePermission();
-  feedback.status(t("mail127", "削除対象を照合しています。"));
-  let target;
-  try { target = await request("prepareDelete", { key }); }
-  catch (error) {
-    if (!error.lookupFailed) throw error;
-    const keys = await recoverTargets([key], [{key, detail:error.message}], "delete");
-    if (!keys.length) return t("locateFinished", "対象の確認を終了しました。");
-    target = await request("prepareDelete", {key});
-  }
-  if (!await confirmDeletion([target])) {
-    await request("cancelDelete", { token: target.token });
+  const prepared = await prepareDeleteConfirmation([key], true);
+  if (!prepared) return t("bulkPrepareCancelled", "照合を中止しました。メールは削除していません。");
+  if (!await confirmDeletion(prepared.targets, false, true)) {
+    await request("cancelDeleteBatch", { token: prepared.token });
     return t("mail128", "削除をキャンセルしました。");
   }
-  await request("deletePermanently", { key, token: target.token });
+  feedback.status(t("deleteWaiting", "完全削除を実行中です。Thunderbirdの応答を待っています。"), undefined, { ongoing: true });
+  const response = await request("deleteBatch", { token: prepared.token });
+  const result = response.results.find(item => item.key === key);
+  if (!result?.deleted) throw new Error(result?.error || t("mail128", "削除をキャンセルしました。"));
   selected.delete(key);
   return t("mail129", "対象メールを完全削除しました。");
 }

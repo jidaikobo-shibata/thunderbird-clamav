@@ -438,6 +438,12 @@ try {
       await change('scan-mailMiB','25');
       await until("!document.getElementById('scan-mailMiB').disabled && !document.getElementById('scan-mailMiB').hasAttribute('aria-invalid')");
       await evaluate("document.getElementById('tab-scan').click()");
+      await evaluate("document.getElementById('tab-results').click();window.singleStart=testCalls.length;holdDeletePreparation=true;releaseDeletePreparation=false;window.realTimeout=window.setTimeout;window.setTimeout=(fn,ms,...args)=>realTimeout(fn,ms===60000?500:ms,...args);document.querySelector('#results .row-actions .danger:not([hidden])').click()");
+      assert.equal(await evaluate("document.getElementById('delete-dialog').open && document.getElementById('delete-confirm').disabled"), true);
+      await until("!document.getElementById('delete-dialog').open && !document.getElementById('message-dialog').open && document.querySelector('#panel-results .operation-error').textContent.includes('60')");
+      await until("!document.querySelector('#results .row-actions .danger:not([hidden])').disabled");
+      assert.equal(await evaluate("testCalls.slice(singleStart).some(c=>c.type==='cancelDeletePreparation') && !testCalls.slice(singleStart).some(c=>c.type==='deleteBatch')"), true);
+      await evaluate("window.setTimeout=realTimeout;holdDeletePreparation=false;document.querySelector('#panel-results .operation-error button:last-child').click()");
       await evaluate("document.getElementById('tab-results').click();document.getElementById('select-page').click();holdDeletePreparation=true;releaseDeletePreparation=false;document.getElementById('bulk-action').value='delete-selected';document.getElementById('bulk-action').dispatchEvent(new Event('change'));document.getElementById('bulk-execute').click()");
       assert.equal(await evaluate("document.getElementById('delete-dialog').open"),true);
       assert.equal(await evaluate("document.getElementById('delete-ack').disabled && document.getElementById('delete-confirm').disabled"),true);
@@ -777,11 +783,11 @@ try {
   await until("!document.getElementById('delete-selected').disabled");
   assert.equal(await evaluate("document.querySelectorAll('#results tr').length"), 1);
   assert.match(await evaluate("document.getElementById('batch-report').textContent"), /模擬の削除失敗/);
-  const singlePrepares = await evaluate("testCalls.filter(call => call.type === 'prepareDelete').length");
+  const singlePrepares = await evaluate("testCalls.filter(call => call.type === 'prepareDeleteBatch').length");
   await evaluate("permissionGranted = false; document.querySelector('#results button:last-child').click()");
   await dismissMessage();
   await until("document.querySelector('#panel-results .operation-error').textContent.includes('許可されなかった') && !document.querySelector('#results button:last-child').disabled");
-  assert.equal(await evaluate("testCalls.filter(call => call.type === 'prepareDelete').length"), singlePrepares);
+  assert.equal(await evaluate("testCalls.filter(call => call.type === 'prepareDeleteBatch').length"), singlePrepares);
   assert.equal(await evaluate("document.getElementById('delete-dialog').open"), false);
   await evaluate("permissionGranted = true; document.querySelector('#results button:last-child').click()");
   await until("document.getElementById('delete-dialog').open && !document.getElementById('delete-ack').disabled");

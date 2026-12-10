@@ -27,12 +27,12 @@ export function operationFeedback({ document, t }) {
     const label = source === panel && origin?.matches("button") ? origin.textContent.trim() : "";
     return { panel, origin, label };
   }
-  function status(message, context = current) {
+  function status(message, context = current, { ongoing = false } = {}) {
     clearTimeout(clearTimer);
     const host = panels.get(context?.panel)?.host;
     if (host && notice.parentElement !== host) host.prepend(notice);
     notice.textContent = message;
-    if (message) clearTimer = setTimeout(() => { notice.textContent = ""; }, 5000);
+    if (message && !ongoing) clearTimer = setTimeout(() => { notice.textContent = ""; }, 5000);
   }
   function restore(context) {
     const target = context?.origin;
