@@ -6,7 +6,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.30.5"
+VERSION = "0.30.6"
 
 
 def build(*, output_dir=None):
@@ -17,7 +17,7 @@ def build(*, output_dir=None):
     manifest["description"] = "__MSG_directExtensionDescription__"
     manifest["permissions"] = [value for value in manifest["permissions"] if value != "nativeMessaging"] + ["messagesDelete", "messagesMove"]
     manifest.pop("optional_permissions", None)
-    manifest["browser_specific_settings"]["gecko"].update(strict_min_version="153.0", strict_max_version="161.*")
+    manifest["browser_specific_settings"]["gecko"].update(strict_min_version="153.0", strict_max_version="162.*")
     manifest["experiment_apis"] = {"clamDirect": {"schema": "direct/schema.json", "parent": {
         "scopes": ["addon_parent"], "paths": [["clamDirect"]], "script": "direct/api.js"}}}
     directory = ROOT / "dist" if output_dir is None else Path(output_dir)

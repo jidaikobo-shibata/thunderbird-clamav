@@ -13,12 +13,12 @@ class DirectPackageTests(unittest.TestCase):
 
     def test_shared_package_filename_and_compatibility(self):
         path = build(output_dir=self.output_dir)
-        self.assertEqual(path.name, "clam-mail-check-direct-0.30.5.xpi")
+        self.assertEqual(path.name, "clam-mail-check-direct-0.30.6.xpi")
         self.assertEqual(list(self.output_dir.glob("*.xpi")), [path])
         with zipfile.ZipFile(path) as archive:
             manifest = json.loads(archive.read("manifest.json"))
         gecko = manifest["browser_specific_settings"]["gecko"]
-        self.assertEqual((gecko["strict_min_version"], gecko["strict_max_version"]), ("153.0", "161.*"))
+        self.assertEqual((gecko["strict_min_version"], gecko["strict_max_version"]), ("153.0", "162.*"))
 
     def test_real_mail_experiment_keeps_id_and_does_not_ship_installers_or_test_apis(self):
         root = Path(__file__).resolve().parents[1]
@@ -26,7 +26,7 @@ class DirectPackageTests(unittest.TestCase):
         with zipfile.ZipFile(build(output_dir=self.output_dir)) as archive:
             manifest = json.loads(archive.read('manifest.json'))
             self.assertEqual(manifest['browser_specific_settings']['gecko']['id'], stable['browser_specific_settings']['gecko']['id'])
-            self.assertEqual(manifest['version'], '0.30.5')
+            self.assertEqual(manifest['version'], '0.30.6')
             self.assertEqual(archive.read('direct/windows.py'), (root / 'experiments/direct-runtime/windows.py').read_bytes())
             self.assertEqual(manifest['name'], 'ClamAV Mail Check')
             self.assertEqual(manifest['options_ui'], {'page': 'options.html', 'open_in_tab': True})
