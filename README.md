@@ -6,13 +6,13 @@ Thunderbirdのメールを、コンピューターにインストールしたCla
 設定の「暗号化ZIPだけが未検査の場合は、要確認件数と通知から除く」は、保存済みの履歴にも適用します。検査結果には暗号化ZIPの中身が未検査であることが残ります。
 
 自動検査の受付と元のメールを区別できない場合、対象アカウントで無操作待ちなどの開始条件を満たすと、現在の候補を3通まで個別に検査します。元の行から候補の結果を参照できます。4〜20通は「候補を探して検査」から手動で選べます。
-公開済みの0.20.0a5はUbuntu向けです。このブランチのXPIは末尾のビルド手順で作成できます。GitHubにはまだ公開していません。
+0.30.6は[GitHub Releasesの試用版](https://github.com/jidaikobo-shibata/thunderbird-clamav/releases/tag/v0.30.6)から入手できます。今回のXPIはApple Silicon Mac・Thunderbird 153.9.0esrで確認しています。他の環境での確認状況は下記を参照してください。
 
 [English installation guide](README.en.md)
 
 ## インストール
 
-1. Ubuntu・macOS・Windows ともに、共通XPI `dist/clam-mail-check-direct-0.30.6.xpi` を用意します。
+1. [0.30.6の試用版](https://github.com/jidaikobo-shibata/thunderbird-clamav/releases/tag/v0.30.6)の添付ファイルから `clam-mail-check-direct-0.30.6.xpi` を取得します。Ubuntu・macOS・Windowsで共通です。「Source code」のZIPではありません。
 2. Thunderbirdのアドオンマネージャーで、歯車メニューの「ファイルからアドオンをインストール」を選び、XPIを指定します。
 3. 表示される権限を確認してインストールします。Experiment APIを使用するため、Thunderbirdとコンピューターへの全面アクセス権限が必要です。
 4. ツールバーのアイコンから画面を開き、「設定」末尾の「ClamAVの状態」で「接続を再確認」を押します。ClamAVが未導入なら、表示される導入手順に従います。ウイルス定義の初回更新も完了させてください。
@@ -27,7 +27,7 @@ Thunderbirdのメールを、コンピューターにインストールしたCla
 - ClamAVと更新済みの定義。Ubuntuは`/usr/bin/clamscan`・`/usr/sbin/clamd`、macOSはHomebrew版を使用します。
 - 0.20.0a7は利用者からUbuntu・Apple Silicon Mac双方で動作良好との報告がありました。
 - Intel Macは実機未検証で、今後確認予定です。
-- Snap・Flatpak版、Thunderbirdの他のメジャーバージョンは未検証です。0.30.6の共通XPIは153.0〜162.*をインストール対象とし、153 ESR・160・161・162で同じファイルを検証してから配布します。
+- Snap・Flatpak版は未検証です。0.30.6の共通XPIは153.0〜162.*をインストール対象としますが、今回の配布ファイルの実機確認はApple Silicon Mac・153.9.0esrのみです。160・161・162系、Intel Mac、Ubuntu・Windowsでは未確認の試用版として配布します。
 
 ClamAVは別途必要です。Ubuntu / Debian向けの導入例は次のとおりです。OSのパッケージを変更する操作です。
 
