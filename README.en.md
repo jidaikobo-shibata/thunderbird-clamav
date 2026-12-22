@@ -9,7 +9,7 @@ When an automatic receipt cannot distinguish the original copy, the scanner can 
 
 ## Requirements
 
-- The common XPI targets Thunderbird 153.0 through 162.*. Validate the same file on 153 ESR, 160, 161 and 162 before distribution. Earlier Ubuntu validation used 153.7.0esr; this macOS work uses 153.5.1esr on macOS 15.6.1, Apple Silicon. See [validation results and limitations](experiments/direct-runtime/README.md).
+- The common XPI targets Thunderbird 153.0 through 162.*. Validate the same file on 153 ESR, 160, 161 and 162 before distribution. Earlier Ubuntu validation used 153.7.0esr. Version 0.30.6 was tested for scanning, upgrade retention and restart with Thunderbird 153.9.0esr on macOS 15.6.1, Apple Silicon. See [validation results and limitations](experiments/direct-runtime/README.md).
 - Install ClamAV and current definitions separately. Ubuntu and macOS require Python 3.10+.
 - Windows 11 x64 was tested with Thunderbird 153.7.0 ESR and 160.0, ClamAV 1.5.5 and Python 3.15.2. See the Windows setup below.
 - macOS: standard Homebrew ClamAV, with either Homebrew Python or Python from python.org. Intel Mac paths are implemented but hardware validation remains outstanding.

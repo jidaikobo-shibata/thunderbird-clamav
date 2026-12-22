@@ -21,7 +21,7 @@ Thunderbirdのメールを、コンピューターにインストールしたCla
 ### 確認済みの環境
 
 - Ubuntu、通常パッケージ版のThunderbird **153系**。153.7.0esr（64ビット）で検証しています。
-- macOS 15.6.1、Apple Silicon（arm64）、Thunderbird 153.5.1esr。macOSでの最新の確認結果・未確認事項は[検証記録](experiments/direct-runtime/README.md)を参照してください。
+- macOS 15.6.1、Apple Silicon（arm64）、Thunderbird 153.9.0esrで0.30.6の検査・旧版からの引き継ぎ・再起動を確認しています。macOSでの確認結果・未確認事項は[検証記録](experiments/direct-runtime/README.md)を参照してください。
 - Windows 11 x64、Thunderbird 153.7.0 ESR および 160.0、ClamAV 1.5.5、Python 3.15.2 で検証しました。
 - Ubuntu・macOS は Python 3.10以降。Ubuntuは`/usr/bin/python3`、macOSはHomebrew版またはpython.org版を使用します。macOS付属の古いPythonや開発ツール導入用の起動ファイルは使用しません。
 - ClamAVと更新済みの定義。Ubuntuは`/usr/bin/clamscan`・`/usr/sbin/clamd`、macOSはHomebrew版を使用します。
